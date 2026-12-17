@@ -1,0 +1,1051 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Bakı Şəhər — 3D Sakinlər və Sürücü</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+    body { overflow: hidden; background: #070d1c; font-family: system-ui, -apple-system, sans-serif; color: #f8fafc; }
+    #game-container { position: fixed; inset: 0; }
+
+    #rotate-overlay {
+      display: none; position: fixed; inset: 0; z-index: 999;
+      background: #070d1c; color: #fff;
+      flex-direction: column; align-items: center; justify-content: center;
+      text-align: center; padding: 24px; gap: 14px;
+    }
+    #rotate-overlay .icon { font-size: 54px; animation: tilt 1.6s infinite ease-in-out; }
+    @keyframes tilt { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(-90deg); } }
+    @media (orientation: portrait) and (max-width: 900px) { #rotate-overlay { display: flex; } }
+
+    #start-screen {
+      position: fixed; inset: 0; z-index: 100;
+      background: radial-gradient(circle at top, rgba(15, 23, 42, 0.86), rgba(2, 6, 23, 0.96));
+      backdrop-filter: blur(8px);
+      display: flex; align-items: center; justify-content: center; padding: 20px;
+    }
+    #start-screen.hidden { display: none; }
+    .start-box {
+      max-width: 420px; width: 100%;
+      background: rgba(15, 23, 42, 0.92);
+      border: 1px solid rgba(251, 146, 60, 0.4);
+      border-radius: 20px; padding: 26px 22px; text-align: center;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+    }
+    .start-badge {
+      display: inline-block; background: rgba(249, 115, 22, 0.18); color: #fb923c;
+      border: 1px solid rgba(249, 115, 22, 0.4); padding: 4px 12px; border-radius: 999px;
+      font-size: 11px; font-weight: 800; letter-spacing: 0.6px; margin-bottom: 10px;
+    }
+    .start-title { font-size: 24px; font-weight: 900; letter-spacing: 0.5px; }
+    .start-desc { font-size: 13px; color: #cbd5e1; margin-top: 8px; line-height: 1.45; }
+    .start-btn {
+      margin-top: 20px; width: 100%;
+      background: linear-gradient(135deg, #f97316, #ea580c);
+      border: none; border-radius: 14px; padding: 14px 20px;
+      color: #fff; font-size: 16px; font-weight: 900; letter-spacing: 0.4px;
+      cursor: pointer; box-shadow: 0 10px 25px rgba(249, 115, 22, 0.4);
+    }
+    .start-btn:active { transform: scale(0.97); }
+
+    .top-bar {
+      position: fixed; top: 10px; left: 12px; right: 12px;
+      display: flex; justify-content: space-between; align-items: flex-start;
+      gap: 10px; pointer-events: none; z-index: 20;
+    }
+
+    .city-mini {
+      background: rgba(10, 18, 36, 0.84);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      border-radius: 12px; padding: 8px 12px;
+      max-width: 290px; pointer-events: auto;
+    }
+    .city-title { font-size: 14px; font-weight: 900; letter-spacing: 0.5px; }
+    .city-stats { font-size: 11px; color: #cbd5e1; margin-top: 2px; }
+    .city-stats b { color: #fb923c; }
+    .weather-line { font-size: 11px; color: #93c5fd; margin-top: 2px; }
+
+    .right-stack { display: flex; flex-direction: column; align-items: flex-end; gap: 7px; pointer-events: auto; }
+    .quick-actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+    .icon-btn {
+      background: rgba(15, 23, 42, 0.88);
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      color: #f8fafc; border-radius: 10px;
+      padding: 7px 10px; font-size: 12px; font-weight: 700;
+      cursor: pointer; display: flex; align-items: center; gap: 5px;
+    }
+    .icon-btn.orange { background: #f97316; border-color: #fb923c; color: #fff; }
+    .icon-btn:active { transform: scale(0.95); }
+
+    .driver-card {
+      background: rgba(10, 18, 36, 0.84);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      border-radius: 12px; padding: 7px 11px;
+      font-size: 11px; text-align: right;
+    }
+    .money { color: #4ade80; font-weight: 800; font-size: 14px; }
+    .mission { color: #fde047; font-weight: 700; font-size: 11px; margin-top: 2px; }
+
+    #compass {
+      position: fixed; top: 10px; left: 50%; transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.88);
+      border: 1px solid rgba(255,255,255,0.22);
+      border-radius: 999px; padding: 5px 12px;
+      display: flex; align-items: center; gap: 6px;
+      font-size: 11px; font-weight: 700; z-index: 21; pointer-events: none;
+      white-space: nowrap;
+    }
+    #arrow-icon { display: inline-block; font-size: 14px; color: #fb923c; }
+
+    #resident-tags { position: fixed; inset: 0; pointer-events: none; z-index: 12; overflow: hidden; }
+    .res-tag {
+      position: absolute; transform: translate(-50%, -100%);
+      background: rgba(15, 23, 42, 0.88);
+      border: 1px solid rgba(255,255,255,0.25);
+      color: #f8fafc; padding: 2px 7px; border-radius: 7px;
+      font-size: 11px; font-weight: 700; white-space: nowrap;
+    }
+    .res-tag.found { background: #f97316; color: #fff; border-color: #fff; font-size: 12px; z-index: 15; }
+
+    .bottom-vote-bar {
+      position: fixed; bottom: 78px; left: 50%; transform: translateX(-50%);
+      z-index: 20; pointer-events: auto;
+    }
+    .vote-pill {
+      background: rgba(15, 23, 42, 0.92);
+      border: 1px solid rgba(148, 163, 184, 0.32);
+      color: #f8fafc; border-radius: 999px;
+      padding: 8px 16px; font-size: 12px; font-weight: 800;
+      cursor: pointer; display: flex; align-items: center; gap: 6px;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.45);
+    }
+
+    .controls {
+      position: fixed; bottom: 14px; left: 16px; right: 16px;
+      display: flex; justify-content: space-between; align-items: flex-end;
+      pointer-events: none; z-index: 20;
+    }
+    .btn-group { display: flex; gap: 10px; align-items: center; pointer-events: auto; }
+    .ctrl-btn {
+      width: 54px; height: 54px; border-radius: 50%;
+      background: rgba(255,255,255,0.16);
+      border: 2px solid rgba(255,255,255,0.32);
+      color: #fff; font-size: 20px; font-weight: bold;
+      display: flex; align-items: center; justify-content: center;
+      backdrop-filter: blur(4px); touch-action: manipulation;
+    }
+    .ctrl-btn.horn { width: 46px; height: 46px; font-size: 18px; background: rgba(249, 115, 22, 0.35); border-color: #fb923c; }
+    .ctrl-btn:active { background: rgba(255,255,255,0.38); transform: scale(0.94); }
+
+    #modal-backdrop {
+      display: none; position: fixed; inset: 0; z-index: 60;
+      background: rgba(2, 6, 23, 0.76); backdrop-filter: blur(4px);
+      align-items: center; justify-content: center; padding: 14px;
+    }
+    #modal-backdrop.open { display: flex; }
+    .modal-card {
+      width: 100%; max-width: 430px;
+      background: #1e293b; border: 1px solid rgba(255,255,255,0.2);
+      border-radius: 16px; padding: 16px; display: none; flex-direction: column; gap: 12px;
+    }
+    .modal-card.active { display: flex; }
+    .modal-header { display: flex; justify-content: space-between; align-items: center; }
+    .modal-title { font-size: 15px; font-weight: 800; }
+    .close-btn { background: rgba(255,255,255,0.12); border: none; color: #fff; width: 28px; height: 28px; border-radius: 8px; cursor: pointer; }
+
+    .search-row { display: flex; gap: 8px; }
+    .modal-input {
+      flex: 1; background: #0f172a; border: 1px solid rgba(255,255,255,0.25);
+      border-radius: 10px; padding: 10px 12px; color: #fff; font-size: 14px; font-weight: 700; outline: none;
+    }
+    .tap-btn {
+      background: #f97316; border: none; color: #fff;
+      font-weight: 800; font-size: 13px; padding: 10px 16px; border-radius: 10px; cursor: pointer;
+    }
+
+    .car-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .car-option {
+      background: rgba(15, 23, 42, 0.75); border: 2px solid transparent;
+      border-radius: 10px; padding: 8px; text-align: left; color: #fff; cursor: pointer; font-size: 12px; font-weight: 700;
+    }
+    .car-option.active { border-color: #f97316; background: rgba(249, 115, 22, 0.18); }
+    .car-option small { display: block; color: #94a3b8; font-weight: 500; font-size: 10px; margin-top: 2px; }
+    .save-btn { background: #22c55e; border: none; color: #052e16; font-weight: 800; padding: 8px 13px; border-radius: 8px; cursor: pointer; }
+
+    .vote-choice {
+      background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(255,255,255,0.18);
+      border-radius: 12px; padding: 12px 14px; color: #fff; text-align: left;
+      font-size: 13px; font-weight: 800; cursor: pointer;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .vote-choice:hover:not(:disabled) { border-color: #f97316; background: rgba(249, 115, 22, 0.15); }
+    .vote-choice.selected { border-color: #22c55e; background: rgba(34, 197, 94, 0.2); }
+    .vote-choice:disabled { opacity: 0.75; cursor: default; }
+    .vote-badge { background: rgba(255,255,255,0.12); padding: 3px 9px; border-radius: 999px; font-size: 12px; color: #fb923c; }
+    .vote-hint { font-size: 11px; color: #94a3b8; text-align: center; }
+
+    #toast {
+      position: fixed; top: 50px; left: 50%; transform: translateX(-50%);
+      background: rgba(22, 163, 74, 0.95); color: #fff;
+      padding: 7px 16px; border-radius: 20px; font-weight: 700; font-size: 12px;
+      opacity: 0; transition: opacity 0.25s; pointer-events: none; z-index: 70; white-space: nowrap;
+    }
+    #toast.fine { background: rgba(220, 38, 38, 0.95); }
+    #toast.info { background: rgba(249, 115, 22, 0.95); }
+  </style>
+</head>
+<body>
+
+<div id="rotate-overlay">
+  <div class="icon">📱</div>
+  <h2>Telefonu yan çevirin</h2>
+  <p style="opacity:0.75; font-size:14px;">Bu oyun tam ekran üfüqi (landscape) rejimdə oynanır.</p>
+</div>
+
+<div id="start-screen">
+  <div class="start-box">
+    <div class="start-badge">BAKI 3D • İZLƏYİCİ ŞƏHƏRİ</div>
+    <div class="start-title">Bakı Sürücü & Sakinlər</div>
+    <div class="start-desc">
+      Mərkəzdə Bakı simvolları və xidmət maşınları, ətrafda isə yalnız yorumlarda adı yazılan izləyicilərin evləri var.
+    </div>
+    <button class="start-btn" id="btn-start-game">▶ Oyuna başla</button>
+  </div>
+</div>
+
+<div id="game-container"></div>
+<div id="resident-tags"></div>
+
+<div id="compass">
+  <span id="arrow-icon">➤</span>
+  <span id="compass-text">Hədəf: --m</span>
+</div>
+
+<div class="top-bar">
+  <div class="city-mini">
+    <div class="city-title">BAKI ŞƏHƏR</div>
+    <div class="city-stats">Evlər: <b id="res-count">0</b> · 1 yorum = 1 ev</div>
+    <div class="weather-line" id="weather-line">Bakı vaxtı yüklənir...</div>
+  </div>
+
+  <div class="right-stack">
+    <div class="quick-actions">
+      <button class="icon-btn orange" id="open-search">🔍 Ev Tap</button>
+      <button class="icon-btn" id="btn-rain">🌧️</button>
+      <button class="icon-btn" id="btn-time">🌙</button>
+      <button class="icon-btn" id="btn-cam">📷 <span id="cam-label">İzometrik</span></button>
+      <button class="icon-btn" id="open-garage">🚗 <span id="hud-plate">10-AA-100</span></button>
+    </div>
+    <div class="driver-card">
+      <div>Balans: <span class="money" id="money">0 AZN</span></div>
+      <div class="mission" id="mission">Missiya hazırlanır...</div>
+    </div>
+  </div>
+</div>
+
+<div class="bottom-vote-bar">
+  <button class="vote-pill" id="open-vote">📦 Növbəti nə tikilsin?</button>
+</div>
+
+<div id="modal-backdrop">
+  <div class="modal-card" id="search-panel">
+    <div class="modal-header">
+      <div class="modal-title">🔍 Instagram Adı ilə Ev Tap</div>
+      <button class="close-btn" data-close>✕</button>
+    </div>
+    <div class="search-row">
+      <input type="text" class="modal-input" id="insta-search" placeholder="Instagram adını yaz..." autocomplete="off" />
+      <button class="tap-btn" id="btn-find-insta">Tap</button>
+    </div>
+    <div class="vote-hint">Yalnız yorumlarda adı qeyd olunmuş sakinlərin evləri xəritədə görünür.</div>
+  </div>
+
+  <div class="modal-card" id="garage-panel">
+    <div class="modal-header">
+      <div class="modal-title">🚗 Maşın və Nömrə Nişanı</div>
+      <button class="close-btn" data-close>✕</button>
+    </div>
+    <div class="car-grid">
+      <button class="car-option active" data-type="taxi">🚕 Badımcan Taksi<small>Bayraq tərəf • 1.3x</small></button>
+      <button class="car-option" data-type="police">🚓 YPX Patrol<small>Polis bölməsi • 1.6x</small></button>
+      <button class="car-option" data-type="fire">🚒 Yanğınsöndürən<small>3 qarajlı hissə • 2.0x</small></button>
+      <button class="car-option" data-type="ambulance">🚑 Təcili Yardım 103<small>Xəstəxana • 1.8x</small></button>
+    </div>
+    <div class="search-row">
+      <input class="modal-input" id="plate-input" maxlength="10" value="10-AA-100" />
+      <button class="save-btn" id="save-plate">Tətbiq et</button>
+    </div>
+  </div>
+
+  <div class="modal-card" id="vote-panel">
+    <div class="modal-header">
+      <div class="modal-title">📦 Növbəti nə tikilsin?</div>
+      <button class="close-btn" data-close>✕</button>
+    </div>
+    <button class="vote-choice" data-vote="park">
+      <span>🌳 Yeni Bulvar Parkı</span>
+      <span class="vote-badge" id="v-park">0 səs</span>
+    </button>
+    <button class="vote-choice" data-vote="tower">
+      <span>🔥 4-cü Alov Qülləsi</span>
+      <span class="vote-badge" id="v-tower">0 səs</span>
+    </button>
+    <button class="vote-choice" data-vote="market">
+      <span>🛒 Əlavə TamMarket</span>
+      <span class="vote-badge" id="v-market">0 səs</span>
+    </button>
+    <div class="vote-hint" id="vote-status">Hər kəs yalnız 1 seçimi və 1 dəfə səs verə bilər.</div>
+  </div>
+</div>
+
+<div id="toast">Bildiriş</div>
+
+<div class="controls">
+  <div class="btn-group">
+    <div class="ctrl-btn" id="btn-left">◀</div>
+    <div class="ctrl-btn" id="btn-right">▶</div>
+  </div>
+  <div class="btn-group">
+    <div class="ctrl-btn horn" id="btn-horn">📢</div>
+    <div class="ctrl-btn" id="btn-down">▼</div>
+    <div class="ctrl-btn" id="btn-up">▲</div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+  // SAKİNLƏR SİYAHISI — Yalnız yorumlarda adı yazılanları bura əlavə edirik:
+  // { handle: "istifadeci_adi", wall: 0x334155, roof: 0x2563eb, tree: true }
+  const CITY_RESIDENTS = [];
+
+  let gameStarted = false;
+  document.getElementById('btn-start-game').addEventListener('click', () => {
+    gameStarted = true;
+    document.getElementById('start-screen').classList.add('hidden');
+    initAudio();
+  });
+
+  function getBakuTimeInfo() {
+    const now = new Date();
+    const parts = new Intl.DateTimeFormat('az-AZ', {
+      timeZone: 'Asia/Baku', hour: '2-digit', minute: '2-digit', hour12: false
+    }).formatToParts(now);
+    const h = parseInt(parts.find(p => p.type === 'hour')?.value || '23', 10);
+    const m = parts.find(p => p.type === 'minute')?.value || '40';
+    return { hour: h, text: `${String(h).padStart(2,'0')}:${m}`, isNight: (h >= 20 || h < 6) };
+  }
+
+  let audioCtx = null, engineOsc = null, engineGain = null, sirenInterval = null, sirenActive = false;
+  function initAudio() {
+    if (!audioCtx) {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      engineOsc = audioCtx.createOscillator();
+      engineGain = audioCtx.createGain();
+      engineOsc.type = 'sawtooth'; engineOsc.frequency.value = 55; engineGain.gain.value = 0;
+      const filter = audioCtx.createBiquadFilter(); filter.type = 'lowpass'; filter.frequency.value = 250;
+      engineOsc.connect(filter); filter.connect(engineGain); engineGain.connect(audioCtx.destination);
+      engineOsc.start();
+    }
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+  }
+  function playHorn() {
+    initAudio();
+    const o1 = audioCtx.createOscillator(), o2 = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o1.type = o2.type = 'sawtooth'; o1.frequency.value = 380; o2.frequency.value = 460;
+    g.gain.setValueAtTime(0.11, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.35);
+    o1.connect(g); o2.connect(g); g.connect(audioCtx.destination);
+    o1.start(); o2.start(); o1.stop(audioCtx.currentTime + 0.35); o2.stop(audioCtx.currentTime + 0.35);
+  }
+  function playFineSound() {
+    if (!audioCtx) return;
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = 'sawtooth'; o.frequency.setValueAtTime(220, audioCtx.currentTime);
+    o.frequency.linearRampToValueAtTime(120, audioCtx.currentTime + 0.35);
+    g.gain.setValueAtTime(0.14, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.35);
+    o.connect(g); g.connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime + 0.35);
+  }
+  function toggleSiren() {
+    initAudio();
+    if (currentType === 'taxi') { playHorn(); return; }
+    if (sirenActive) { clearInterval(sirenInterval); sirenActive = false; return; }
+    sirenActive = true;
+    let high = true;
+    const step = () => {
+      if (!sirenActive) return;
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = currentType === 'fire' ? 'square' : 'triangle';
+      const f1 = currentType === 'police' ? 780 : 650, f2 = currentType === 'police' ? 560 : 480;
+      o.frequency.setValueAtTime(high ? f1 : f2, audioCtx.currentTime);
+      g.gain.setValueAtTime(0.075, audioCtx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.35);
+      o.connect(g); g.connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime + 0.35);
+      high = !high;
+    };
+    step(); sirenInterval = setInterval(step, 380);
+  }
+
+  function makeLitHouseTexture(wallHex, winHex = 0x1e293b, litHex = 0xfef08a, cols = 3, rows = 3) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 128; canvas.height = 128;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#' + wallHex.toString(16).padStart(6, '0');
+    ctx.fillRect(0, 0, 128, 128);
+    const padX = 14, padY = 14, gapX = 12, gapY = 12;
+    const wW = (128 - padX * 2 - gapX * (cols - 1)) / cols;
+    const wH = (128 - padY * 2 - gapY * (rows - 1)) / rows;
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const x = padX + c * (wW + gapX), y = padY + r * (wH + gapY);
+        ctx.fillStyle = Math.random() < 0.45 ? '#' + litHex.toString(16).padStart(6, '0') : '#' + winHex.toString(16).padStart(6, '0');
+        ctx.fillRect(x, y, wW, wH);
+      }
+    }
+    return new THREE.CanvasTexture(canvas);
+  }
+
+  function makeSignTexture(text, bg) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 768; canvas.height = 192;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, 768, 192);
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 10; ctx.strokeRect(8, 8, 752, 176);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 80px Arial, sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.shadowColor = 'rgba(0,0,0,0.65)'; ctx.shadowBlur = 8;
+    ctx.fillText(text, 384, 100);
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.anisotropy = 4;
+    return tex;
+  }
+
+  function makePlateTexture(plateText) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 512; canvas.height = 140;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#00b5e2'; ctx.fillRect(0, 0, 56, 47);
+    ctx.fillStyle = '#ef3340'; ctx.fillRect(0, 47, 56, 46);
+    ctx.fillStyle = '#509e2f'; ctx.fillRect(0, 93, 56, 47);
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(56, 0, 456, 140);
+    ctx.strokeStyle = '#000000'; ctx.lineWidth = 10; ctx.strokeRect(5, 5, 502, 130);
+    ctx.fillStyle = '#000000';
+    ctx.font = 'bold 76px Arial, sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(plateText || '10-AA-100', 284, 74);
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.anisotropy = 4;
+    return tex;
+  }
+
+  const scene = new THREE.Scene();
+  const bakuInit = getBakuTimeInfo();
+  let isNight = bakuInit.isNight;
+  let isRaining = true;
+
+  const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.5, 550);
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  document.getElementById('game-container').appendChild(renderer.domElement);
+
+  const ambientLight = new THREE.AmbientLight(0x94a3b8, isNight ? 0.45 : 0.78);
+  scene.add(ambientLight);
+  const dirLight = new THREE.DirectionalLight(0xe0f2fe, isNight ? 0.38 : 0.92);
+  dirLight.position.set(75, 115, 65);
+  dirLight.castShadow = true;
+  dirLight.shadow.mapSize.width = 2048; dirLight.shadow.mapSize.height = 2048;
+  dirLight.shadow.camera.left = -160; dirLight.shadow.camera.right = 160;
+  dirLight.shadow.camera.top = 160; dirLight.shadow.camera.bottom = -160;
+  scene.add(dirLight);
+
+  const lampBulbs = [];
+  function updateWeatherHeader() {
+    const bt = getBakuTimeInfo();
+    const wText = isRaining ? '🌧️ Yağış +4°' : (isNight ? '🌙 Aydın +5°' : '☀️ Günəşli +12°');
+    document.getElementById('weather-line').textContent = `${bt.text} Bakı · ${wText}`;
+  }
+  function applyTheme() {
+    const bg = isNight ? 0x0b1528 : 0x7cc6f5;
+    scene.background = new THREE.Color(bg);
+    scene.fog = new THREE.Fog(bg, 130, 320);
+    ambientLight.intensity = isNight ? 0.45 : 0.78;
+    dirLight.intensity = isNight ? 0.38 : 0.92;
+    document.getElementById('btn-time').textContent = isNight ? '☀️' : '🌙';
+    lampBulbs.forEach(b => b.material.color.setHex(isNight ? 0xfef08a : 0xfffbeb));
+    updateWeatherHeader();
+  }
+  applyTheme();
+
+  document.getElementById('btn-time').addEventListener('click', () => { isNight = !isNight; applyTheme(); });
+  document.getElementById('btn-rain').addEventListener('click', () => { isRaining = !isRaining; rainMesh.visible = isRaining; updateWeatherHeader(); });
+
+  const rainCount = 700;
+  const rainGeo = new THREE.BufferGeometry();
+  const rainPos = new Float32Array(rainCount * 6);
+  for (let i = 0; i < rainCount; i++) {
+    const x = (Math.random() - 0.5) * 240, y = Math.random() * 75, z = (Math.random() - 0.5) * 240;
+    rainPos[i*6] = x; rainPos[i*6+1] = y; rainPos[i*6+2] = z;
+    rainPos[i*6+3] = x - 0.5; rainPos[i*6+4] = y - 2.4; rainPos[i*6+5] = z;
+  }
+  rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPos, 3));
+  const rainMesh = new THREE.LineSegments(rainGeo, new THREE.LineBasicMaterial({ color: 0x93c5fd, transparent: true, opacity: 0.45 }));
+  scene.add(rainMesh);
+
+  const colliders = [];
+  function addCollider(x, z, halfW, halfD) { colliders.push({ x, z, halfW, halfD }); }
+
+  function addBox(w, h, d, color, x, y, z, parent = scene, tex = null) {
+    const mesh = new THREE.Mesh(
+      new THREE.BoxGeometry(w, h, d),
+      tex ? new THREE.MeshStandardMaterial({ map: tex, roughness: 0.72 }) : new THREE.MeshStandardMaterial({ color, roughness: 0.76 })
+    );
+    mesh.position.set(x, y, z);
+    mesh.castShadow = true; mesh.receiveShadow = true;
+    parent.add(mesh);
+    return mesh;
+  }
+
+  function addSign(text, bg, x, y, z, w = 11, h = 2.8) {
+    const mesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(w, h),
+      new THREE.MeshBasicMaterial({ map: makeSignTexture(text, bg), side: THREE.DoubleSide })
+    );
+    mesh.position.set(x, y, z); scene.add(mesh);
+  }
+
+  // --- DÜZ VƏ TƏMİZ XƏRİTƏ (Üst-üstə düşməyən ardıcıl səviyyələr) ---
+  // Səviyyə 1: Yaşıllıq torpaq (üst səthi y = 0.00)
+  addBox(340, 1.0, 340, 0x2d6a3e, 0, -0.5, 0);
+
+  // Səviyyə 2: Səkilər (üst səthi y = 0.08)
+  const roadLines = [-108, -54, 0, 54, 108];
+  roadLines.forEach(c => {
+    addBox(310, 0.08, 17, 0x94a3b8, 0, 0.04, c);
+    addBox(17, 0.08, 310, 0x94a3b8, c, 0.04, 0);
+  });
+
+  // Səviyyə 3: Tək vahid asfalt şəbəkəsi (üst səthi y = 0.16 — heç bir kəsişmədə üst-üstə düşmür)
+  roadLines.forEach(c => {
+    addBox(310, 0.08, 12.4, 0x3f4652, 0, 0.12, c);
+    addBox(12.4, 0.08, 310, 0x3f4652, c, 0.12, 0);
+  });
+
+  // Küçə işıqları (səkilərin kənarında)
+  function addStreetLamp(x, z) {
+    addBox(0.28, 5.2, 0.28, 0x334155, x, 2.68, z);
+    const bulb = addBox(0.9, 0.32, 0.5, 0xfef08a, x, 5.43, z);
+    lampBulbs.push(bulb);
+  }
+  roadLines.forEach(rx => roadLines.forEach(rz => {
+    addStreetLamp(rx + 8.6, rz + 8.6);
+    addStreetLamp(rx - 8.6, rz - 8.6);
+  }));
+
+  // İşıqforlar (15s yaşıl / 10s qırmızı)
+  const trafficLights = [];
+  function addTrafficLight(x, z) {
+    addBox(0.32, 4.6, 0.32, 0x1e293b, x, 2.38, z);
+    addBox(0.78, 1.6, 0.6, 0x0f172a, x, 4.78, z);
+    const lightMesh = addBox(0.5, 0.5, 0.66, 0x22c55e, x, 5.18, z);
+    addCollider(x, z, 0.5, 0.5);
+    trafficLights.push({ x, z, lightMesh });
+  }
+  [[8.4, 8.4], [-8.4, -8.4], [62.4, 8.4], [-62.4, 8.4]].forEach(([x, z]) => addTrafficLight(x, z));
+  let isRedLight = false, lastFineMs = 0;
+
+  // --- Mərkəz Bakı Obyektləri (Bütün obyektlər y = 0.08 səki/torpaqdan başlayır) ---
+  function buildFlameTower(ox, oz, h, rotY) {
+    const g = new THREE.Group(); g.position.set(ox, 0.08, oz); g.rotation.y = rotY;
+    for (let i = 0; i < 16; i++) {
+      const t = i / 15;
+      const w = 6.2 * (1 - Math.pow(t, 1.3)) + 0.8, d = 4.6 * (1 - Math.pow(t, 1.15)) + 0.8;
+      const lh = h / 16, y = i * lh + lh / 2, cx = Math.sin(t * Math.PI * 0.9) * 3.2 - t * 1.8;
+      addBox(w, lh, d, i % 2 === 0 ? 0x1d4ed8 : 0x0284c7, cx, y, 0, g);
+    }
+    scene.add(g);
+  }
+  buildFlameTower(-24, -22, 28, 0.25);
+  buildFlameTower(-17, -26, 36, -0.1);
+  buildFlameTower(-11, -21, 25, -0.35);
+  addCollider(-17, -23, 12, 9);
+
+  const mt = new THREE.Mesh(new THREE.CylinderGeometry(5.6, 6.2, 17, 18), new THREE.MeshStandardMaterial({ color: 0xc4a878, roughness: 0.85 }));
+  mt.position.set(17, 8.58, -22); mt.castShadow = true; mt.receiveShadow = true; scene.add(mt);
+  addCollider(17, -22, 6.5, 6.5);
+
+  addBox(0.6, 20, 0.6, 0xf1f5f9, -18, 10.08, 18);
+  addBox(7.5, 1.4, 0.3, 0x00b5e2, -14.2, 18.88, 18);
+  addBox(7.5, 1.4, 0.3, 0xef3340, -14.2, 17.48, 18);
+  addBox(7.5, 1.4, 0.3, 0x509e2f, -14.2, 16.08, 18);
+  addCollider(-18, 18, 1.2, 1.2);
+
+  addBox(22, 13, 10, 0xe2c799, 0, 6.58, -36, scene, makeLitHouseTexture(0xe2c799, 0x334155, 0xfef08a, 5, 3));
+  addSign('DÖVLƏT SARAYI', '#334155', 0, 15.28, -30.5, 14, 3.2);
+  addCollider(0, -36, 11.2, 5.2);
+
+  // Polis Bölməsi (yol kənarındakı blokda: x = -36, z = -36)
+  addBox(14, 7.2, 9, 0x1e3a8a, -36, 3.68, -38);
+  addSign('POLİS BÖLMƏSİ', '#1d4ed8', -36, 9.28, -33.2, 12, 2.8);
+  addCollider(-36, -38, 7.2, 4.7);
+  addBox(2.2, 1.5, 3.8, 0xf8fafc, -28, 0.91, -34);
+  addBox(2.24, 0.3, 3.84, 0x1d4ed8, -28, 0.86, -34);
+  addCollider(-28, -34, 1.4, 2.1);
+
+  // 3 Qarajlı Yanğınsöndürmə
+  addBox(16, 7.2, 9, 0xb91c1c, -36, 3.68, 18);
+  [-41, -36, -31].forEach(gx => addBox(3.8, 4.2, 0.5, 0x334155, gx, 2.28, 22.6));
+  addSign('YANĞINSÖNDÜRMƏ', '#dc2626', -36, 9.28, 22.8, 13, 2.8);
+  addCollider(-36, 18, 8.2, 4.7);
+
+  // Mərkəzi Xəstəxana
+  addBox(15, 9, 9, 0xf8fafc, 36, 4.58, -18);
+  addBox(1.4, 4.2, 0.5, 0xe11d48, 36, 6.28, -13.4);
+  addBox(4.2, 1.4, 0.5, 0xe11d48, 36, 6.28, -13.4);
+  addSign('XƏSTƏXANA 103', '#e11d48', 36, 10.88, -13.2, 12, 2.8);
+  addCollider(36, -18, 7.7, 4.7);
+
+  // M-Burger & TamMarket
+  addBox(11, 6, 8, 0xdc2626, 18, 3.08, 20);
+  addBox(11.4, 0.9, 8.4, 0xfacc15, 18, 6.48, 20);
+  addSign('M-BURGER', '#dc2626', 18, 8.48, 24.4, 9.5, 2.4);
+  addCollider(18, 20, 5.7, 4.2);
+
+  addBox(12, 6, 8, 0x16a34a, 36, 3.08, 20);
+  addSign('TamMarket', '#15803d', 36, 8.28, 24.4, 10, 2.4);
+  addCollider(36, 20, 6.2, 4.2);
+
+  // --- Sakin Evləri (Yalnız CITY_RESIDENTS-də adı yazılanlar tikilir) ---
+  const houseSlots = [
+    [-82, -82], [-66, -82], [-82, -66], [-66, -66],
+    [66, -82],  [82, -82],  [66, -66],  [82, -66],
+    [-82, 66],  [-66, 66],  [-82, 82],  [-66, 82],
+    [66, 66],   [82, 66],   [66, 82],   [82, 82],
+    [-28, -82], [28, -82],  [-28, 82],  [28, 82]
+  ];
+  const residentObjects = [];
+  const tagsContainer = document.getElementById('resident-tags');
+
+  CITY_RESIDENTS.filter(r => r.handle && r.handle.trim()).forEach((res, idx) => {
+    const slot = houseSlots[idx % houseSlots.length];
+    const hx = slot[0], hz = slot[1];
+    const hGroup = new THREE.Group(); hGroup.position.set(hx, 0.08, hz);
+    const w = 7.2, h = 4.6 + (idx % 3) * 1.4, d = 7.2;
+    addBox(w, h, d, res.wall || 0x334155, 0, h / 2, 0, hGroup, makeLitHouseTexture(res.wall || 0x334155, 0x1e293b, 0xfef08a, 3, 3));
+    addBox(w + 0.7, 1.1, d + 0.7, res.roof || 0x2563eb, 0, h + 0.55, 0, hGroup);
+    addBox(w * 0.65, 0.9, d * 0.65, res.roof || 0x2563eb, 0, h + 1.35, 0, hGroup);
+    if (res.tree) {
+      addBox(0.7, 2.0, 0.7, 0x6b4423, 4.6, 1.0, 3.8, hGroup);
+      addBox(2.4, 2.4, 2.4, 0x228b22, 4.6, 2.8, 3.8, hGroup);
+    }
+    scene.add(hGroup);
+    addCollider(hx, hz, w / 2 + 0.4, d / 2 + 0.4);
+
+    const tagEl = document.createElement('div');
+    tagEl.className = 'res-tag';
+    tagEl.textContent = res.handle.trim();
+    tagsContainer.appendChild(tagEl);
+    residentObjects.push({ handle: res.handle.trim().toLowerCase(), display: res.handle.trim(), x: hx, z: hz, topY: h + 2.48, el: tagEl });
+  });
+  document.getElementById('res-count').textContent = residentObjects.length;
+
+  const fireGroup = new THREE.Group();
+  const f1 = addBox(3.0, 4.8, 3.0, 0xf97316, 0, 2.4, 0, fireGroup);
+  const f2 = addBox(2.0, 6.2, 2.0, 0xfacc15, 0.4, 3.1, 0.4, fireGroup);
+  fireGroup.visible = false; scene.add(fireGroup);
+
+  // --- Oyunçu Maşını (Yol səviyyəsi y = 0.16 üzərində oturur) ---
+  const car = new THREE.Group();
+  let sirenL, sirenR, currentType = 'taxi', plateText = '10-AA-100';
+
+  const spawnPoints = {
+    taxi:      { x: -14, z: 26, rot: 0 },
+    police:    { x: -20, z: -30, rot: Math.PI / 2 },
+    fire:      { x: -22, z: 20, rot: Math.PI / 2 },
+    ambulance: { x: 24, z: -18, rot: -Math.PI / 2 }
+  };
+  const vehicleConfigs = {
+    taxi:      { rate: 1.3, p: 'Müştərini götür', d: 'Ünvana çatdır' },
+    police:    { rate: 1.6, p: 'Hadisə yerinə get', d: 'Bölməyə çatdır' },
+    fire:      { rate: 2.0, p: 'Yanğını söndür!', d: 'Yanğın söndürüldü' },
+    ambulance: { rate: 1.8, p: 'Xəstəni götür', d: 'Xəstəxanaya apar' }
+  };
+
+  function addPlateMesh(zPos, yPos, isFront = false) {
+    const mesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.1, 0.58),
+      new THREE.MeshBasicMaterial({ map: makePlateTexture(plateText), side: THREE.DoubleSide })
+    );
+    mesh.position.set(0, yPos, zPos);
+    if (!isFront) mesh.rotation.y = Math.PI;
+    car.add(mesh);
+  }
+
+  function buildCar(type, moveToSpawn = false) {
+    while (car.children.length) car.remove(car.children[0]);
+    if (sirenActive) toggleSiren();
+    sirenL = null; sirenR = null;
+
+    if (type === 'taxi') {
+      addBox(2.3, 1.0, 4.3, 0x6b21a8, 0, 0.85, 0, car);
+      addBox(1.95, 0.85, 2.3, 0x581c87, 0, 1.7, -0.2, car);
+      addBox(0.8, 0.28, 0.4, 0xfacc15, 0, 2.26, 0.2, car);
+      addPlateMesh(-2.22, 0.96, false); addPlateMesh(2.22, 0.96, true);
+    } else if (type === 'police') {
+      addBox(2.35, 0.98, 4.4, 0xf8fafc, 0, 0.84, 0, car);
+      addBox(2.39, 0.3, 4.44, 0x1d4ed8, 0, 0.84, 0, car);
+      addBox(1.9, 0.78, 2.1, 0xf1f5f9, 0, 1.64, -0.2, car);
+      sirenL = addBox(0.6, 0.3, 0.42, 0xff0000, -0.42, 2.16, -0.2, car);
+      sirenR = addBox(0.6, 0.3, 0.42, 0x0066ff,  0.42, 2.16, -0.2, car);
+      addPlateMesh(-2.28, 0.96, false); addPlateMesh(2.28, 0.96, true);
+    } else if (type === 'fire') {
+      addBox(2.5, 1.5, 5.8, 0xdc2626, 0, 1.08, 0, car);
+      addBox(2.52, 0.42, 5.82, 0xf8fafc, 0, 0.88, 0, car);
+      sirenL = addBox(0.65, 0.32, 0.45, 0xff0000, -0.45, 1.98, 2.0, car);
+      sirenR = addBox(0.65, 0.32, 0.45, 0xff5500,  0.45, 1.98, 2.0, car);
+      addPlateMesh(-2.98, 1.0, false); addPlateMesh(2.98, 1.0, true);
+    } else {
+      addBox(2.45, 1.75, 5.0, 0xf8fafc, 0, 1.24, -0.1, car);
+      addBox(2.48, 0.3, 5.02, 0xe11d48, 0, 0.98, -0.1, car);
+      sirenL = addBox(0.6, 0.3, 0.42, 0xff0000, -0.42, 2.28, 1.3, car);
+      sirenR = addBox(0.6, 0.3, 0.42, 0x0066ff,  0.42, 2.28, 1.3, car);
+      addPlateMesh(-2.68, 1.0, false); addPlateMesh(2.74, 1.0, true);
+    }
+
+    const zOff = type === 'fire' ? [1.85, -1.85] : [1.4, -1.4];
+    const xOff = type === 'fire' ? 1.3 : 1.2;
+    zOff.forEach(wz => [-xOff, xOff].forEach(wx => addBox(0.42, 0.82, 0.82, 0x111827, wx, 0.42, wz, car)));
+
+    if (moveToSpawn) {
+      const sp = spawnPoints[type];
+      car.position.set(sp.x, 0.16, sp.z); car.rotation.y = sp.rot; speed = 0;
+    }
+    startNewMission();
+  }
+
+  const backdrop = document.getElementById('modal-backdrop');
+  const panels = {
+    search: document.getElementById('search-panel'),
+    garage: document.getElementById('garage-panel'),
+    vote: document.getElementById('vote-panel')
+  };
+
+  function openPanel(name) {
+    Object.values(panels).forEach(p => p.classList.remove('active'));
+    panels[name].classList.add('active');
+    backdrop.classList.add('open');
+    if (name === 'search') setTimeout(() => document.getElementById('insta-search').focus(), 50);
+  }
+  function closeAllModals() { backdrop.classList.remove('open'); }
+
+  document.getElementById('open-search').addEventListener('click', () => openPanel('search'));
+  document.getElementById('open-garage').addEventListener('click', () => openPanel('garage'));
+  document.getElementById('open-vote').addEventListener('click', () => openPanel('vote'));
+  document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', closeAllModals));
+  backdrop.addEventListener('click', e => { if (e.target === backdrop) closeAllModals(); });
+
+  let focusTarget = null, foundHandle = "";
+  function findResidentHouse() {
+    const q = document.getElementById('insta-search').value.trim().toLowerCase().replace(/^@/, '');
+    if (!q) { showToast('Instagram adını yazın', true); return; }
+    const match = residentObjects.find(r => r.handle === q || r.handle.includes(q));
+    if (!match) {
+      showToast('Bu adla ev hələ tikilməyib', true);
+      return;
+    }
+    foundHandle = match.handle;
+    focusTarget = { x: match.x, z: match.z, until: Date.now() + 4500 };
+    residentObjects.forEach(r => r.el.classList.toggle('found', r.handle === foundHandle));
+    closeAllModals();
+    showToast(`Tapıldı: ${match.display} evi!`);
+  }
+  document.getElementById('btn-find-insta').addEventListener('click', findResidentHouse);
+  document.getElementById('insta-search').addEventListener('keydown', e => { if (e.key === 'Enter') findResidentHouse(); });
+
+  document.querySelectorAll('.car-option').forEach(opt => {
+    opt.addEventListener('click', () => {
+      initAudio();
+      document.querySelectorAll('.car-option').forEach(o => o.classList.remove('active'));
+      opt.classList.add('active');
+      currentType = opt.dataset.type;
+      buildCar(currentType, true);
+      closeAllModals();
+    });
+  });
+
+  document.getElementById('save-plate').addEventListener('click', () => {
+    plateText = (document.getElementById('plate-input').value.trim().toUpperCase()) || '10-AA-100';
+    document.getElementById('hud-plate').textContent = plateText;
+    buildCar(currentType, false);
+    closeAllModals();
+    showToast('Nömrə yeniləndi: ' + plateText);
+  });
+
+  const VOTE_KEY = 'baki_city_votes_v1';
+  const MY_VOTE_KEY = 'baki_city_my_vote_v1';
+  let votes = JSON.parse(localStorage.getItem(VOTE_KEY) || '{"park":0,"tower":0,"market":0}');
+  let myVote = localStorage.getItem(MY_VOTE_KEY) || null;
+
+  function renderVotes() {
+    document.getElementById('v-park').textContent = votes.park + ' səs';
+    document.getElementById('v-tower').textContent = votes.tower + ' səs';
+    document.getElementById('v-market').textContent = votes.market + ' səs';
+
+    document.querySelectorAll('.vote-choice').forEach(btn => {
+      const k = btn.dataset.vote;
+      btn.classList.toggle('selected', myVote === k);
+      btn.disabled = Boolean(myVote);
+    });
+    document.getElementById('vote-status').textContent = myVote
+      ? 'Səsiniz qeydə alınıb (1 nəfər = 1 səs).'
+      : 'Hər kəs yalnız 1 seçimi və 1 dəfə səs verə bilər.';
+  }
+  renderVotes();
+
+  document.querySelectorAll('.vote-choice').forEach(btn => {
+    btn.addEventListener('click', () => {
+      if (myVote) { showToast('Artıq səs vermisiniz!', true); return; }
+      const k = btn.dataset.vote;
+      votes[k] = (votes[k] || 0) + 1;
+      myVote = k;
+      localStorage.setItem(VOTE_KEY, JSON.stringify(votes));
+      localStorage.setItem(MY_VOTE_KEY, myVote);
+      renderVotes();
+      showToast('Səsiniz əlavə olundu (+1)');
+    });
+  });
+
+  const camModes = ['isometric', 'chase', 'top'];
+  const camNames = ['İzometrik', 'Arxadan', 'Yuxarıdan'];
+  let camIndex = 0;
+  document.getElementById('btn-cam').addEventListener('click', () => {
+    camIndex = (camIndex + 1) % camModes.length;
+    document.getElementById('cam-label').textContent = camNames[camIndex];
+  });
+
+  const spots = [
+    { x: 18, z: 26, name: 'M-Burger yanı' },
+    { x: 36, z: 26, name: 'TamMarket yanı' },
+    { x: 0, z: -28, name: 'Dövlət Sarayı qarşısı' },
+    { x: -17, z: -14, name: 'Alov Qüllələri' },
+    { x: 17, z: -14, name: 'Qız Qalası' }
+  ];
+  let stage = 'pickup', pickupSpot = spots[0], dropoffSpot = spots[2], activeSpot = pickupSpot;
+  const marker = new THREE.Mesh(
+    new THREE.CylinderGeometry(3.4, 3.4, 0.2, 24),
+    new THREE.MeshBasicMaterial({ color: 0x22c55e, transparent: true, opacity: 0.82 })
+  );
+  scene.add(marker);
+
+  function pickRandomSpot(ex) {
+    const pool = spots.filter(s => s !== ex);
+    return pool[Math.floor(Math.random() * pool.length)];
+  }
+  function updateMissionUI() {
+    const cfg = vehicleConfigs[currentType];
+    if (currentType === 'fire') {
+      fireGroup.visible = true; fireGroup.position.set(activeSpot.x, 0.16, activeSpot.z);
+      marker.material.color.setHex(0xef4444);
+      document.getElementById('mission').textContent = `Yanğın: ${activeSpot.name}`;
+    } else if (stage === 'pickup') {
+      fireGroup.visible = false; marker.material.color.setHex(0x22c55e);
+      document.getElementById('mission').textContent = `${cfg.p} (${activeSpot.name})`;
+    } else {
+      fireGroup.visible = false; marker.material.color.setHex(0xf59e0b);
+      document.getElementById('mission').textContent = `${cfg.d} (${activeSpot.name})`;
+    }
+  }
+  function startNewMission() {
+    stage = 'pickup';
+    pickupSpot = pickRandomSpot(activeSpot);
+    dropoffSpot = pickRandomSpot(pickupSpot);
+    activeSpot = pickupSpot;
+    marker.position.set(activeSpot.x, 0.26, activeSpot.z);
+    updateMissionUI();
+  }
+
+  let speed = 0, clock = 0, money = 0, toastTimer = null;
+  buildCar(currentType, true);
+  scene.add(car);
+
+  function showToast(text, isFine = false) {
+    const t = document.getElementById('toast');
+    t.textContent = text; t.className = isFine ? 'fine' : 'info'; t.style.opacity = 1;
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => t.style.opacity = 0, 1800);
+  }
+
+  const keys = { up: false, down: false, left: false, right: false };
+  window.addEventListener('keydown', e => {
+    if (!gameStarted || backdrop.classList.contains('open')) return;
+    if (['ArrowUp','w','W'].includes(e.key)) { keys.up = true; initAudio(); }
+    if (['ArrowDown','s','S'].includes(e.key)) { keys.down = true; initAudio(); }
+    if (['ArrowLeft','a','A'].includes(e.key)) keys.left = true;
+    if (['ArrowRight','d','D'].includes(e.key)) keys.right = true;
+    if (e.key === 'h' || e.key === 'H') toggleSiren();
+  });
+  window.addEventListener('keyup', e => {
+    if (['ArrowUp','w','W'].includes(e.key)) keys.up = false;
+    if (['ArrowDown','s','S'].includes(e.key)) keys.down = false;
+    if (['ArrowLeft','a','A'].includes(e.key)) keys.left = false;
+    if (['ArrowRight','d','D'].includes(e.key)) keys.right = false;
+  });
+
+  function bindTouch(id, dir) {
+    const el = document.getElementById(id);
+    const on = e => { e.preventDefault(); if (!gameStarted) return; initAudio(); keys[dir] = true; };
+    const off = e => { e.preventDefault(); keys[dir] = false; };
+    el.addEventListener('touchstart', on, { passive: false }); el.addEventListener('touchend', off, { passive: false });
+    el.addEventListener('mousedown', on); el.addEventListener('mouseup', off); el.addEventListener('mouseleave', off);
+  }
+  bindTouch('btn-up', 'up'); bindTouch('btn-down', 'down'); bindTouch('btn-left', 'left'); bindTouch('btn-right', 'right');
+  document.getElementById('btn-horn').addEventListener('click', toggleSiren);
+
+  function checkCollision(nx, nz) {
+    const r = currentType === 'fire' ? 2.1 : 1.8;
+    for (let i = 0; i < colliders.length; i++) {
+      const c = colliders[i];
+      if (Math.abs(nx - c.x) < c.halfW + r && Math.abs(nz - c.z) < c.halfD + r) return true;
+    }
+    return false;
+  }
+
+  const arrowEl = document.getElementById('arrow-icon');
+  const compassTextEl = document.getElementById('compass-text');
+  const projVec = new THREE.Vector3();
+
+  function animate() {
+    requestAnimationFrame(animate);
+    clock += 0.1;
+
+    isRedLight = ((Date.now() / 1000) % 25) >= 15;
+    trafficLights.forEach(tl => tl.lightMesh.material.color.setHex(isRedLight ? 0xef4444 : 0x22c55e));
+
+    if (isRaining) {
+      const arr = rainMesh.geometry.attributes.position.array;
+      for (let i = 0; i < rainCount; i++) {
+        arr[i*6+1] -= 1.35; arr[i*6+4] -= 1.35;
+        arr[i*6] -= 0.12; arr[i*6+3] -= 0.12;
+        if (arr[i*6+4] < 0) {
+          const nx = (Math.random() - 0.5) * 240, nz = (Math.random() - 0.5) * 240;
+          arr[i*6] = nx; arr[i*6+1] = 68; arr[i*6+2] = nz;
+          arr[i*6+3] = nx - 0.5; arr[i*6+4] = 65.6; arr[i*6+5] = nz;
+        }
+      }
+      rainMesh.geometry.attributes.position.needsUpdate = true;
+    }
+
+    if (fireGroup.visible) {
+      f1.scale.y = 0.8 + Math.sin(clock * 2) * 0.25;
+      f2.scale.y = 0.85 + Math.cos(clock * 2.5) * 0.3;
+    }
+
+    if (gameStarted) {
+      if (keys.up) speed = Math.min(speed + 0.032, 0.68);
+      else if (keys.down) speed = Math.max(speed - 0.032, -0.36);
+      else speed *= 0.94;
+    } else {
+      speed *= 0.9;
+    }
+
+    if (Math.abs(speed) > 0.02) {
+      const dir = speed > 0 ? 1 : -1;
+      if (keys.left) car.rotation.y += 0.046 * dir;
+      if (keys.right) car.rotation.y -= 0.046 * dir;
+    }
+
+    const nextX = car.position.x + Math.sin(car.rotation.y) * speed;
+    const nextZ = car.position.z + Math.cos(car.rotation.y) * speed;
+    if (!checkCollision(nextX, nextZ)) {
+      car.position.x = Math.max(-135, Math.min(135, nextX));
+      car.position.z = Math.max(-135, Math.min(135, nextZ));
+    } else speed *= -0.3;
+
+    if (gameStarted && isRedLight && !sirenActive && Math.abs(speed) > 0.15 && Date.now() - lastFineMs > 4000) {
+      for (let i = 0; i < trafficLights.length; i++) {
+        const tl = trafficLights[i];
+        if (Math.hypot(car.position.x - tl.x, car.position.z - tl.z) < 9.0) {
+          money = Math.max(0, money - 25);
+          document.getElementById('money').textContent = money + ' AZN';
+          lastFineMs = Date.now(); playFineSound();
+          showToast('Qırmızı işıq! -25 AZN cərimə', true);
+          break;
+        }
+      }
+    }
+
+    if (engineOsc && engineGain) {
+      const absS = Math.abs(speed);
+      engineOsc.frequency.value = 50 + absS * 140;
+      engineGain.gain.value = (gameStarted && absS > 0.01) ? Math.min(0.06, absS * 0.09) : 0;
+    }
+
+    const dx = activeSpot.x - car.position.x, dz = activeSpot.z - car.position.z;
+    const distToTarget = Math.hypot(dx, dz);
+    if (gameStarted && distToTarget < 5.2) {
+      if (currentType === 'fire') {
+        money += 120; document.getElementById('money').textContent = money + ' AZN';
+        showToast('Yanğın söndürüldü! +120 AZN'); startNewMission();
+      } else if (stage === 'pickup') {
+        stage = 'dropoff'; activeSpot = dropoffSpot; marker.position.set(activeSpot.x, 0.26, activeSpot.z);
+        updateMissionUI(); showToast('Qəbul edildi! Ünvana sürün');
+      } else {
+        const m = Math.round(Math.hypot(dropoffSpot.x - pickupSpot.x, dropoffSpot.z - pickupSpot.z));
+        const e = Math.max(20, Math.round(m * 0.5 * vehicleConfigs[currentType].rate));
+        money += e; document.getElementById('money').textContent = money + ' AZN';
+        showToast(`+${e} AZN (${m}m)`); startNewMission();
+      }
+    }
+
+    arrowEl.style.transform = `rotate(${-(Math.atan2(dx, dz) - car.rotation.y)}rad)`;
+    compassTextEl.textContent = `${currentType === 'fire' ? 'Yanğın' : (stage === 'pickup' ? 'Götür' : 'Çatdır')}: ${Math.round(distToTarget)}m`;
+    marker.scale.setScalar(1 + Math.sin(clock * 0.8) * 0.12);
+
+    if (sirenL && sirenR && currentType !== 'taxi') {
+      const blink = Math.floor(clock * 0.8) % 2 === 0;
+      sirenL.material.color.setHex(blink ? 0xff0000 : 0x550000);
+      sirenR.material.color.setHex(blink ? 0x001155 : 0x0066ff);
+    }
+
+    let lookAtX = car.position.x, lookAtZ = car.position.z, desiredCam;
+    if (focusTarget && Date.now() < focusTarget.until) {
+      lookAtX = focusTarget.x; lookAtZ = focusTarget.z;
+      desiredCam = new THREE.Vector3(focusTarget.x + 22, 24, focusTarget.z + 22);
+    } else {
+      focusTarget = null;
+      const mode = camModes[camIndex];
+      if (mode === 'chase') desiredCam = new THREE.Vector3(car.position.x - Math.sin(car.rotation.y) * 14, car.position.y + 7.5, car.position.z - Math.cos(car.rotation.y) * 14);
+      else if (mode === 'top') desiredCam = new THREE.Vector3(car.position.x, 68, car.position.z + 0.1);
+      else desiredCam = new THREE.Vector3(car.position.x + 36, 40, car.position.z + 36);
+    }
+    camera.position.lerp(desiredCam, 0.085);
+    camera.lookAt(lookAtX, 1.2, lookAtZ);
+
+    const vw = window.innerWidth, vh = window.innerHeight;
+    residentObjects.forEach(r => {
+      projVec.set(r.x, r.topY, r.z).project(camera);
+      if (projVec.z > 1 || Math.abs(projVec.x) > 1.15 || Math.abs(projVec.y) > 1.15) {
+        r.el.style.display = 'none';
+      } else {
+        r.el.style.display = 'block';
+        r.el.style.left = ((projVec.x * 0.5 + 0.5) * vw) + 'px';
+        r.el.style.top = ((-projVec.y * 0.5 + 0.5) * vh) + 'px';
+      }
+    });
+
+    renderer.render(scene, camera);
+  }
+  animate();
+
+  window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+</script>
+</body>
+  </html>
+  
