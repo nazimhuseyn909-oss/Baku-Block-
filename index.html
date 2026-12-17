@@ -360,7 +360,7 @@
     o1.start(); o2.start(); o1.stop(audioCtx.currentTime + 0.35); o2.stop(audioCtx.currentTime + 0.35);
   }
   function playFineSound() {
-    if (!audioCtx) return;
+    initAudio();
     const o = audioCtx.createOscillator(), g = audioCtx.createGain();
     o.type = 'sawtooth'; o.frequency.setValueAtTime(220, audioCtx.currentTime);
     o.frequency.linearRampToValueAtTime(120, audioCtx.currentTime + 0.35);
@@ -518,24 +518,20 @@
     mesh.position.set(x, y, z); scene.add(mesh);
   }
 
-  // --- DÜZ VƏ TƏMİZ XƏRİTƏ (Üst-üstə düşməyən ardıcıl səviyyələr) ---
-  // Səviyyə 1: Yaşıllıq torpaq (üst səthi y = 0.00)
+  // --- DÜZ VƏ TƏMİZ XƏRİTƏ ---
   addBox(340, 1.0, 340, 0x2d6a3e, 0, -0.5, 0);
 
-  // Səviyyə 2: Səkilər (üst səthi y = 0.08)
   const roadLines = [-108, -54, 0, 54, 108];
   roadLines.forEach(c => {
     addBox(310, 0.08, 17, 0x94a3b8, 0, 0.04, c);
     addBox(17, 0.08, 310, 0x94a3b8, c, 0.04, 0);
   });
 
-  // Səviyyə 3: Tək vahid asfalt şəbəkəsi (üst səthi y = 0.16 — heç bir kəsişmədə üst-üstə düşmür)
   roadLines.forEach(c => {
     addBox(310, 0.08, 12.4, 0x3f4652, 0, 0.12, c);
     addBox(12.4, 0.08, 310, 0x3f4652, c, 0.12, 0);
   });
 
-  // Küçə işıqları (səkilərin kənarında)
   function addStreetLamp(x, z) {
     addBox(0.28, 5.2, 0.28, 0x334155, x, 2.68, z);
     const bulb = addBox(0.9, 0.32, 0.5, 0xfef08a, x, 5.43, z);
@@ -546,7 +542,6 @@
     addStreetLamp(rx - 8.6, rz - 8.6);
   }));
 
-  // İşıqforlar (15s yaşıl / 10s qırmızı)
   const trafficLights = [];
   function addTrafficLight(x, z) {
     addBox(0.32, 4.6, 0.32, 0x1e293b, x, 2.38, z);
@@ -558,7 +553,7 @@
   [[8.4, 8.4], [-8.4, -8.4], [62.4, 8.4], [-62.4, 8.4]].forEach(([x, z]) => addTrafficLight(x, z));
   let isRedLight = false, lastFineMs = 0;
 
-  // --- Mərkəz Bakı Obyektləri (Bütün obyektlər y = 0.08 səki/torpaqdan başlayır) ---
+  // --- Mərkəz Bakı Obyektləri ---
   function buildFlameTower(ox, oz, h, rotY) {
     const g = new THREE.Group(); g.position.set(ox, 0.08, oz); g.rotation.y = rotY;
     for (let i = 0; i < 16; i++) {
@@ -588,7 +583,7 @@
   addSign('DÖVLƏT SARAYI', '#334155', 0, 15.28, -30.5, 14, 3.2);
   addCollider(0, -36, 11.2, 5.2);
 
-  // Polis Bölməsi (yol kənarındakı blokda: x = -36, z = -36)
+  // Polis Bölməsi
   addBox(14, 7.2, 9, 0x1e3a8a, -36, 3.68, -38);
   addSign('POLİS BÖLMƏSİ', '#1d4ed8', -36, 9.28, -33.2, 12, 2.8);
   addCollider(-36, -38, 7.2, 4.7);
@@ -619,7 +614,7 @@
   addSign('TamMarket', '#15803d', 36, 8.28, 24.4, 10, 2.4);
   addCollider(36, 20, 6.2, 4.2);
 
-  // --- Sakin Evləri (Yalnız CITY_RESIDENTS-də adı yazılanlar tikilir) ---
+  // --- Sakin Evləri ---
   const houseSlots = [
     [-82, -82], [-66, -82], [-82, -66], [-66, -66],
     [66, -82],  [82, -82],  [66, -66],  [82, -66],
@@ -658,394 +653,30 @@
   const f2 = addBox(2.0, 6.2, 2.0, 0xfacc15, 0.4, 3.1, 0.4, fireGroup);
   fireGroup.visible = false; scene.add(fireGroup);
 
-  // --- Oyunçu Maşını (Yol səviyyəsi y = 0.16 üzərində oturur) ---
-  const car = new THREE.Group();
-  let sirenL, sirenR, currentType = 'taxi', plateText = '10-AA-100';
-
-  const spawnPoints = {
-    taxi:      { x: -14, z: 26, rot: 0 },
-    police:    { x: -20, z: -30, rot: Math.PI / 2 },
-    fire:      { x: -22, z: 20, rot: Math.PI / 2 },
-    ambulance: { x: 24, z: -18, rot: -Math.PI / 2 }
-  };
-  const vehicleConfigs = {
-    taxi:      { rate: 1.3, p: 'Müştərini götür', d: 'Ünvana çatdır' },
-    police:    { rate: 1.6, p: 'Hadisə yerinə get', d: 'Bölməyə çatdır' },
-    fire:      { rate: 2.0, p: 'Yanğını söndür!', d: 'Yanğın söndürüldü' },
-    ambulance: { rate: 1.8, p: 'Xəstəni götür', d: 'Xəstəxanaya apar' }
-  };
-
-  function addPlateMesh(zPos, yPos, isFront = false) {
-    const mesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(2.1, 0.58),
-      new THREE.MeshBasicMaterial({ map: makePlateTexture(plateText), side: THREE.DoubleSide })
-    );
-    mesh.position.set(0, yPos, zPos);
-    if (!isFront) mesh.rotation.y = Math.PI;
-    car.add(mesh);
-  }
-
-  function buildCar(type, moveToSpawn = false) {
-    while (car.children.length) car.remove(car.children[0]);
-    if (sirenActive) toggleSiren();
-    sirenL = null; sirenR = null;
-
-    if (type === 'taxi') {
-      addBox(2.3, 1.0, 4.3, 0x6b21a8, 0, 0.85, 0, car);
-      addBox(1.95, 0.85, 2.3, 0x581c87, 0, 1.7, -0.2, car);
-      addBox(0.8, 0.28, 0.4, 0xfacc15, 0, 2.26, 0.2, car);
-      addPlateMesh(-2.22, 0.96, false); addPlateMesh(2.22, 0.96, true);
-    } else if (type === 'police') {
-      addBox(2.35, 0.98, 4.4, 0xf8fafc, 0, 0.84, 0, car);
-      addBox(2.39, 0.3, 4.44, 0x1d4ed8, 0, 0.84, 0, car);
-      addBox(1.9, 0.78, 2.1, 0xf1f5f9, 0, 1.64, -0.2, car);
-      sirenL = addBox(0.6, 0.3, 0.42, 0xff0000, -0.42, 2.16, -0.2, car);
-      sirenR = addBox(0.6, 0.3, 0.42, 0x0066ff,  0.42, 2.16, -0.2, car);
-      addPlateMesh(-2.28, 0.96, false); addPlateMesh(2.28, 0.96, true);
-    } else if (type === 'fire') {
-      addBox(2.5, 1.5, 5.8, 0xdc2626, 0, 1.08, 0, car);
-      addBox(2.52, 0.42, 5.82, 0xf8fafc, 0, 0.88, 0, car);
-      sirenL = addBox(0.65, 0.32, 0.45, 0xff0000, -0.45, 1.98, 2.0, car);
-      sirenR = addBox(0.65, 0.32, 0.45, 0xff5500,  0.45, 1.98, 2.0, car);
-      addPlateMesh(-2.98, 1.0, false); addPlateMesh(2.98, 1.0, true);
-    } else {
-      addBox(2.45, 1.75, 5.0, 0xf8fafc, 0, 1.24, -0.1, car);
-      addBox(2.48, 0.3, 5.02, 0xe11d48, 0, 0.98, -0.1, car);
-      sirenL = addBox(0.6, 0.3, 0.42, 0xff0000, -0.42, 2.28, 1.3, car);
-      sirenR = addBox(0.6, 0.3, 0.42, 0x0066ff,  0.42, 2.28, 1.3, car);
-      addPlateMesh(-2.68, 1.0, false); addPlateMesh(2.74, 1.0, true);
-    }
-
-    const zOff = type === 'fire' ? [1.85, -1.85] : [1.4, -1.4];
-    const xOff = type === 'fire' ? 1.3 : 1.2;
-    zOff.forEach(wz => [-xOff, xOff].forEach(wx => addBox(0.42, 0.82, 0.82, 0x111827, wx, 0.42, wz, car)));
-
-    if (moveToSpawn) {
-      const sp = spawnPoints[type];
-      car.position.set(sp.x, 0.16, sp.z); car.rotation.y = sp.rot; speed = 0;
-    }
-    startNewMission();
-  }
-
-  const backdrop = document.getElementById('modal-backdrop');
-  const panels = {
-    search: document.getElementById('search-panel'),
-    garage: document.getElementById('garage-panel'),
-    vote: document.getElementById('vote-panel')
-  };
-
-  function openPanel(name) {
-    Object.values(panels).forEach(p => p.classList.remove('active'));
-    panels[name].classList.add('active');
-    backdrop.classList.add('open');
-    if (name === 'search') setTimeout(() => document.getElementById('insta-search').focus(), 50);
-  }
-  function closeAllModals() { backdrop.classList.remove('open'); }
-
-  document.getElementById('open-search').addEventListener('click', () => openPanel('search'));
-  document.getElementById('open-garage').addEventListener('click', () => openPanel('garage'));
-  document.getElementById('open-vote').addEventListener('click', () => openPanel('vote'));
-  document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', closeAllModals));
-  backdrop.addEventListener('click', e => { if (e.target === backdrop) closeAllModals(); });
-
-  let focusTarget = null, foundHandle = "";
-  function findResidentHouse() {
-    const q = document.getElementById('insta-search').value.trim().toLowerCase().replace(/^@/, '');
-    if (!q) { showToast('Instagram adını yazın', true); return; }
-    const match = residentObjects.find(r => r.handle === q || r.handle.includes(q));
-    if (!match) {
-      showToast('Bu adla ev hələ tikilməyib', true);
-      return;
-    }
-    foundHandle = match.handle;
-    focusTarget = { x: match.x, z: match.z, until: Date.now() + 4500 };
-    residentObjects.forEach(r => r.el.classList.toggle('found', r.handle === foundHandle));
-    closeAllModals();
-    showToast(`Tapıldı: ${match.display} evi!`);
-  }
-  document.getElementById('btn-find-insta').addEventListener('click', findResidentHouse);
-  document.getElementById('insta-search').addEventListener('keydown', e => { if (e.key === 'Enter') findResidentHouse(); });
-
-  document.querySelectorAll('.car-option').forEach(opt => {
-    opt.addEventListener('click', () => {
-      initAudio();
-      document.querySelectorAll('.car-option').forEach(o => o.classList.remove('active'));
-      opt.classList.add('active');
-      currentType = opt.dataset.type;
-      buildCar(currentType, true);
-      closeAllModals();
-    });
-  });
-
-  document.getElementById('save-plate').addEventListener('click', () => {
-    plateText = (document.getElementById('plate-input').value.trim().toUpperCase()) || '10-AA-100';
-    document.getElementById('hud-plate').textContent = plateText;
-    buildCar(currentType, false);
-    closeAllModals();
-    showToast('Nömrə yeniləndi: ' + plateText);
-  });
-
-  const VOTE_KEY = 'baki_city_votes_v1';
-  const MY_VOTE_KEY = 'baki_city_my_vote_v1';
-  let votes = JSON.parse(localStorage.getItem(VOTE_KEY) || '{"park":0,"tower":0,"market":0}');
-  let myVote = localStorage.getItem(MY_VOTE_KEY) || null;
-
-  function renderVotes() {
-    document.getElementById('v-park').textContent = votes.park + ' səs';
-    document.getElementById('v-tower').textContent = votes.tower + ' səs';
-    document.getElementById('v-market').textContent = votes.market + ' səs';
-
-    document.querySelectorAll('.vote-choice').forEach(btn => {
-      const k = btn.dataset.vote;
-      btn.classList.toggle('selected', myVote === k);
-      btn.disabled = Boolean(myVote);
-    });
-    document.getElementById('vote-status').textContent = myVote
-      ? 'Səsiniz qeydə alınıb (1 nəfər = 1 səs).'
-      : 'Hər kəs yalnız 1 seçimi və 1 dəfə səs verə bilər.';
-  }
-  renderVotes();
-
-  document.querySelectorAll('.vote-choice').forEach(btn => {
-    btn.addEventListener('click', () => {
-      if (myVote) { showToast('Artıq səs vermisiniz!', true); return; }
-      const k = btn.dataset.vote;
-      votes[k] = (votes[k] || 0) + 1;
-      myVote = k;
-      localStorage.setItem(VOTE_KEY, JSON.stringify(votes));
-      localStorage.setItem(MY_VOTE_KEY, myVote);
-      renderVotes();
-      showToast('Səsiniz əlavə olundu (+1)');
-    });
-  });
-
-  const camModes = ['isometric', 'chase', 'top'];
-  const camNames = ['İzometrik', 'Arxadan', 'Yuxarıdan'];
-  let camIndex = 0;
-  document.getElementById('btn-cam').addEventListener('click', () => {
-    camIndex = (camIndex + 1) % camModes.length;
-    document.getElementById('cam-label').textContent = camNames[camIndex];
-  });
-
-  const spots = [
-    { x: 18, z: 26, name: 'M-Burger yanı' },
-    { x: 36, z: 26, name: 'TamMarket yanı' },
-    { x: 0, z: -28, name: 'Dövlət Sarayı qarşısı' },
-    { x: -17, z: -14, name: 'Alov Qüllələri' },
-    { x: 17, z: -14, name: 'Qız Qalası' }
-  ];
-  let stage = 'pickup', pickupSpot = spots[0], dropoffSpot = spots[2], activeSpot = pickupSpot;
-  const marker = new THREE.Mesh(
-    new THREE.CylinderGeometry(3.4, 3.4, 0.2, 24),
-    new THREE.MeshBasicMaterial({ color: 0x22c55e, transparent: true, opacity: 0.82 })
-  );
-  scene.add(marker);
-
-  function pickRandomSpot(ex) {
-    const pool = spots.filter(s => s !== ex);
-    return pool[Math.floor(Math.random() * pool.length)];
-  }
-  function updateMissionUI() {
-    const cfg = vehicleConfigs[currentType];
-    if (currentType === 'fire') {
-      fireGroup.visible = true; fireGroup.position.set(activeSpot.x, 0.16, activeSpot.z);
-      marker.material.color.setHex(0xef4444);
-      document.getElementById('mission').textContent = `Yanğın: ${activeSpot.name}`;
-    } else if (stage === 'pickup') {
-      fireGroup.visible = false; marker.material.color.setHex(0x22c55e);
-      document.getElementById('mission').textContent = `${cfg.p} (${activeSpot.name})`;
-    } else {
-      fireGroup.visible = false; marker.material.color.setHex(0xf59e0b);
-      document.getElementById('mission').textContent = `${cfg.d} (${activeSpot.name})`;
-    }
-  }
-  function startNewMission() {
-    stage = 'pickup';
-    pickupSpot = pickRandomSpot(activeSpot);
-    dropoffSpot = pickRandomSpot(pickupSpot);
-    activeSpot = pickupSpot;
-    marker.position.set(activeSpot.x, 0.26, activeSpot.z);
-    updateMissionUI();
-  }
-
-  let speed = 0, clock = 0, money = 0, toastTimer = null;
-  buildCar(currentType, true);
-  scene.add(car);
-
-  function showToast(text, isFine = false) {
-    const t = document.getElementById('toast');
-    t.textContent = text; t.className = isFine ? 'fine' : 'info'; t.style.opacity = 1;
-    clearTimeout(toastTimer); toastTimer = setTimeout(() => t.style.opacity = 0, 1800);
-  }
-
-  const keys = { up: false, down: false, left: false, right: false };
-  window.addEventListener('keydown', e => {
-    if (!gameStarted || backdrop.classList.contains('open')) return;
-    if (['ArrowUp','w','W'].includes(e.key)) { keys.up = true; initAudio(); }
-    if (['ArrowDown','s','S'].includes(e.key)) { keys.down = true; initAudio(); }
-    if (['ArrowLeft','a','A'].includes(e.key)) keys.left = true;
-    if (['ArrowRight','d','D'].includes(e.key)) keys.right = true;
-    if (e.key === 'h' || e.key === 'H') toggleSiren();
-  });
-  window.addEventListener('keyup', e => {
-    if (['ArrowUp','w','W'].includes(e.key)) keys.up = false;
-    if (['ArrowDown','s','S'].includes(e.key)) keys.down = false;
-    if (['ArrowLeft','a','A'].includes(e.key)) keys.left = false;
-    if (['ArrowRight','d','D'].includes(e.key)) keys.right = false;
-  });
-
-  function bindTouch(id, dir) {
-    const el = document.getElementById(id);
-    const on = e => { e.preventDefault(); if (!gameStarted) return; initAudio(); keys[dir] = true; };
-    const off = e => { e.preventDefault(); keys[dir] = false; };
-    el.addEventListener('touchstart', on, { passive: false }); el.addEventListener('touchend', off, { passive: false });
-    el.addEventListener('mousedown', on); el.addEventListener('mouseup', off); el.addEventListener('mouseleave', off);
-  }
-  bindTouch('btn-up', 'up'); bindTouch('btn-down', 'down'); bindTouch('btn-left', 'left'); bindTouch('btn-right', 'right');
-  document.getElementById('btn-horn').addEventListener('click', toggleSiren);
-
-  function checkCollision(nx, nz) {
-    const r = currentType === 'fire' ? 2.1 : 1.8;
+  function checkCollision(nx, nz, radius = 1.8) {
     for (let i = 0; i < colliders.length; i++) {
       const c = colliders[i];
-      if (Math.abs(nx - c.x) < c.halfW + r && Math.abs(nz - c.z) < c.halfD + r) return true;
+      if (Math.abs(nx - c.x) < c.halfW + radius && Math.abs(nz - c.z) < c.halfD + radius) return true;
     }
     return false;
   }
 
-  const arrowEl = document.getElementById('arrow-icon');
-  const compassTextEl = document.getElementById('compass-text');
-  const projVec = new THREE.Vector3();
-
-  function animate() {
-    requestAnimationFrame(animate);
-    clock += 0.1;
-
-    isRedLight = ((Date.now() / 1000) % 25) >= 15;
-    trafficLights.forEach(tl => tl.lightMesh.material.color.setHex(isRedLight ? 0xef4444 : 0x22c55e));
-
-    if (isRaining) {
-      const arr = rainMesh.geometry.attributes.position.array;
-      for (let i = 0; i < rainCount; i++) {
-        arr[i*6+1] -= 1.35; arr[i*6+4] -= 1.35;
-        arr[i*6] -= 0.12; arr[i*6+3] -= 0.12;
-        if (arr[i*6+4] < 0) {
-          const nx = (Math.random() - 0.5) * 240, nz = (Math.random() - 0.5) * 240;
-          arr[i*6] = nx; arr[i*6+1] = 68; arr[i*6+2] = nz;
-          arr[i*6+3] = nx - 0.5; arr[i*6+4] = 65.6; arr[i*6+5] = nz;
-        }
-      }
-      rainMesh.geometry.attributes.position.needsUpdate = true;
-    }
-
-    if (fireGroup.visible) {
-      f1.scale.y = 0.8 + Math.sin(clock * 2) * 0.25;
-      f2.scale.y = 0.85 + Math.cos(clock * 2.5) * 0.3;
-    }
-
-    if (gameStarted) {
-      if (keys.up) speed = Math.min(speed + 0.032, 0.68);
-      else if (keys.down) speed = Math.max(speed - 0.032, -0.36);
-      else speed *= 0.94;
+  // --- HƏRƏKƏT EDƏN POLİS VƏ TƏCİLİ YARDIM MAŞINLARI (Asfalt y = 0.16 üzərində) ---
+  const npcVehicles = [];
+  function createNpcVehicle(kind, startX, startZ, axis, dir) {
+    const g = new THREE.Group();
+    let sL, sR;
+    if (kind === 'police') {
+      addBox(2.2, 0.92, 4.2, 0xf8fafc, 0, 0.8, 0, g);
+      addBox(2.24, 0.28, 4.24, 0x1d4ed8, 0, 0.8, 0, g);
+      addBox(1.8, 0.72, 2.0, 0xf1f5f9, 0, 1.54, -0.2, g);
+      sL = addBox(0.55, 0.26, 0.38, 0xff0000, -0.38, 2.02, -0.2, g);
+      sR = addBox(0.55, 0.26, 0.38, 0x0066ff,  0.38, 2.02, -0.2, g);
     } else {
-      speed *= 0.9;
+      addBox(2.3, 1.65, 4.7, 0xf8fafc, 0, 1.16, -0.1, g);
+      addBox(2.34, 0.28, 4.74, 0xe11d48, 0, 0.92, -0.1, g);
+      sL = addBox(0.55, 0.26, 0.38, 0xff0000, -0.38, 2.12, 1.2, g);
+      sR = addBox(0.55, 0.26, 0.38, 0x0066ff,  0.38, 2.12, 1.2, g);
     }
-
-    if (Math.abs(speed) > 0.02) {
-      const dir = speed > 0 ? 1 : -1;
-      if (keys.left) car.rotation.y += 0.046 * dir;
-      if (keys.right) car.rotation.y -= 0.046 * dir;
-    }
-
-    const nextX = car.position.x + Math.sin(car.rotation.y) * speed;
-    const nextZ = car.position.z + Math.cos(car.rotation.y) * speed;
-    if (!checkCollision(nextX, nextZ)) {
-      car.position.x = Math.max(-135, Math.min(135, nextX));
-      car.position.z = Math.max(-135, Math.min(135, nextZ));
-    } else speed *= -0.3;
-
-    if (gameStarted && isRedLight && !sirenActive && Math.abs(speed) > 0.15 && Date.now() - lastFineMs > 4000) {
-      for (let i = 0; i < trafficLights.length; i++) {
-        const tl = trafficLights[i];
-        if (Math.hypot(car.position.x - tl.x, car.position.z - tl.z) < 9.0) {
-          money = Math.max(0, money - 25);
-          document.getElementById('money').textContent = money + ' AZN';
-          lastFineMs = Date.now(); playFineSound();
-          showToast('Qırmızı işıq! -25 AZN cərimə', true);
-          break;
-        }
-      }
-    }
-
-    if (engineOsc && engineGain) {
-      const absS = Math.abs(speed);
-      engineOsc.frequency.value = 50 + absS * 140;
-      engineGain.gain.value = (gameStarted && absS > 0.01) ? Math.min(0.06, absS * 0.09) : 0;
-    }
-
-    const dx = activeSpot.x - car.position.x, dz = activeSpot.z - car.position.z;
-    const distToTarget = Math.hypot(dx, dz);
-    if (gameStarted && distToTarget < 5.2) {
-      if (currentType === 'fire') {
-        money += 120; document.getElementById('money').textContent = money + ' AZN';
-        showToast('Yanğın söndürüldü! +120 AZN'); startNewMission();
-      } else if (stage === 'pickup') {
-        stage = 'dropoff'; activeSpot = dropoffSpot; marker.position.set(activeSpot.x, 0.26, activeSpot.z);
-        updateMissionUI(); showToast('Qəbul edildi! Ünvana sürün');
-      } else {
-        const m = Math.round(Math.hypot(dropoffSpot.x - pickupSpot.x, dropoffSpot.z - pickupSpot.z));
-        const e = Math.max(20, Math.round(m * 0.5 * vehicleConfigs[currentType].rate));
-        money += e; document.getElementById('money').textContent = money + ' AZN';
-        showToast(`+${e} AZN (${m}m)`); startNewMission();
-      }
-    }
-
-    arrowEl.style.transform = `rotate(${-(Math.atan2(dx, dz) - car.rotation.y)}rad)`;
-    compassTextEl.textContent = `${currentType === 'fire' ? 'Yanğın' : (stage === 'pickup' ? 'Götür' : 'Çatdır')}: ${Math.round(distToTarget)}m`;
-    marker.scale.setScalar(1 + Math.sin(clock * 0.8) * 0.12);
-
-    if (sirenL && sirenR && currentType !== 'taxi') {
-      const blink = Math.floor(clock * 0.8) % 2 === 0;
-      sirenL.material.color.setHex(blink ? 0xff0000 : 0x550000);
-      sirenR.material.color.setHex(blink ? 0x001155 : 0x0066ff);
-    }
-
-    let lookAtX = car.position.x, lookAtZ = car.position.z, desiredCam;
-    if (focusTarget && Date.now() < focusTarget.until) {
-      lookAtX = focusTarget.x; lookAtZ = focusTarget.z;
-      desiredCam = new THREE.Vector3(focusTarget.x + 22, 24, focusTarget.z + 22);
-    } else {
-      focusTarget = null;
-      const mode = camModes[camIndex];
-      if (mode === 'chase') desiredCam = new THREE.Vector3(car.position.x - Math.sin(car.rotation.y) * 14, car.position.y + 7.5, car.position.z - Math.cos(car.rotation.y) * 14);
-      else if (mode === 'top') desiredCam = new THREE.Vector3(car.position.x, 68, car.position.z + 0.1);
-      else desiredCam = new THREE.Vector3(car.position.x + 36, 40, car.position.z + 36);
-    }
-    camera.position.lerp(desiredCam, 0.085);
-    camera.lookAt(lookAtX, 1.2, lookAtZ);
-
-    const vw = window.innerWidth, vh = window.innerHeight;
-    residentObjects.forEach(r => {
-      projVec.set(r.x, r.topY, r.z).project(camera);
-      if (projVec.z > 1 || Math.abs(projVec.x) > 1.15 || Math.abs(projVec.y) > 1.15) {
-        r.el.style.display = 'none';
-      } else {
-        r.el.style.display = 'block';
-        r.el.style.left = ((projVec.x * 0.5 + 0.5) * vw) + 'px';
-        r.el.style.top = ((-projVec.y * 0.5 + 0.5) * vh) + 'px';
-      }
-    });
-
-    renderer.render(scene, camera);
-  }
-  animate();
-
-  window.addEventListener('resize', () => {
-    camera.aspect = window.innerWidth / window.innerHeight;
-    camera.updateProjectionMatrix();
-    renderer.setSize(window.innerWidth, window.innerHeight);
-  });
-</script>
-</body>
-  </html>
+    [1.35, -1.35].forEach(wz => [-1.15, 1.15].forEach(wx => addBox(0.38, 0.76, 0.76, 0x111827
   
