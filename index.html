@@ -88,17 +88,6 @@
     .money { color: #4ade80; font-weight: 800; font-size: 14px; }
     .mission { color: #fde047; font-weight: 700; font-size: 11px; margin-top: 2px; }
 
-    #compass {
-      position: fixed; top: 10px; left: 50%; transform: translateX(-50%);
-      background: rgba(15, 23, 42, 0.88);
-      border: 1px solid rgba(255,255,255,0.22);
-      border-radius: 999px; padding: 5px 12px;
-      display: flex; align-items: center; gap: 6px;
-      font-size: 11px; font-weight: 700; z-index: 21; pointer-events: none;
-      white-space: nowrap;
-    }
-    #arrow-icon { display: inline-block; font-size: 14px; color: #fb923c; }
-
     #resident-tags { position: fixed; inset: 0; pointer-events: none; z-index: 12; overflow: hidden; }
     .res-tag {
       position: absolute; transform: translate(-50%, -100%);
@@ -209,7 +198,7 @@
     <div class="start-badge">BAKI 3D • İZLƏYİCİ ŞƏHƏRİ</div>
     <div class="start-title">Bakı Sürücü & Sakinlər</div>
     <div class="start-desc">
-      Mərkəzdə Bakı simvolları və xidmət maşınları, ətrafda isə yalnız yorumlarda adı yazılan izləyicilərin evləri var.
+      Mərkəzdə Bakı simvolları, avtobuslar, rəngli şəhər maşınları, xidmət maşınları və gəzən sakinlər var.
     </div>
     <button class="start-btn" id="btn-start-game">▶ Oyuna başla</button>
   </div>
@@ -217,11 +206,6 @@
 
 <div id="game-container"></div>
 <div id="resident-tags"></div>
-
-<div id="compass">
-  <span id="arrow-icon">➤</span>
-  <span id="compass-text">Hədəf: --m</span>
-</div>
 
 <div class="top-bar">
   <div class="city-mini">
@@ -316,8 +300,6 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
-  // SAKİNLƏR SİYAHISI — Yalnız yorumlarda adı yazılanları bura əlavə edirik:
-  // { handle: "istifadeci_adi", wall: 0x334155, roof: 0x2563eb, tree: true }
   const CITY_RESIDENTS = [];
 
   let gameStarted = false;
@@ -368,14 +350,18 @@
     g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.35);
     o.connect(g); g.connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime + 0.35);
   }
+  function stopSiren() {
+    if (sirenInterval) { clearInterval(sirenInterval); sirenInterval = null; }
+    sirenActive = false;
+  }
   function toggleSiren() {
     initAudio();
     if (currentType === 'taxi') { playHorn(); return; }
-    if (sirenActive) { clearInterval(sirenInterval); sirenActive = false; return; }
+    if (sirenActive) { stopSiren(); return; }
     sirenActive = true;
     let high = true;
     const step = () => {
-      if (!sirenActive) return;
+      if (!sirenActive || !audioCtx) return;
       const o = audioCtx.createOscillator(), g = audioCtx.createGain();
       o.type = currentType === 'fire' ? 'square' : 'triangle';
       const f1 = currentType === 'police' ? 780 : 650, f2 = currentType === 'police' ? 560 : 480;
@@ -518,7 +504,6 @@
     mesh.position.set(x, y, z); scene.add(mesh);
   }
 
-  // --- DÜZ VƏ TƏMİZ XƏRİTƏ ---
   addBox(340, 1.0, 340, 0x2d6a3e, 0, -0.5, 0);
 
   const roadLines = [-108, -54, 0, 54, 108];
@@ -553,74 +538,65 @@
   [[8.4, 8.4], [-8.4, -8.4], [62.4, 8.4], [-62.4, 8.4]].forEach(([x, z]) => addTrafficLight(x, z));
   let isRedLight = false, lastFineMs = 0;
 
-  // --- Mərkəz Bakı Obyektləri ---
   function buildFlameTower(ox, oz, h, rotY) {
     const g = new THREE.Group(); g.position.set(ox, 0.08, oz); g.rotation.y = rotY;
     for (let i = 0; i < 16; i++) {
       const t = i / 15;
-      const w = 6.2 * (1 - Math.pow(t, 1.3)) + 0.8, d = 4.6 * (1 - Math.pow(t, 1.15)) + 0.8;
-      const lh = h / 16, y = i * lh + lh / 2, cx = Math.sin(t * Math.PI * 0.9) * 3.2 - t * 1.8;
+      const w = 5.4 * (1 - Math.pow(t, 1.3)) + 0.8, d = 4.2 * (1 - Math.pow(t, 1.15)) + 0.8;
+      const lh = h / 16, y = i * lh + lh / 2, cx = Math.sin(t * Math.PI * 0.9) * 2.2 - t * 1.2;
       addBox(w, lh, d, i % 2 === 0 ? 0x1d4ed8 : 0x0284c7, cx, y, 0, g);
     }
     scene.add(g);
   }
-  buildFlameTower(-24, -22, 28, 0.25);
-  buildFlameTower(-17, -26, 36, -0.1);
-  buildFlameTower(-11, -21, 25, -0.35);
-  addCollider(-17, -23, 12, 9);
+  buildFlameTower(-24, -22, 26, 0.25);
+  buildFlameTower(-18, -25, 34, -0.1);
+  buildFlameTower(-13, -21, 24, -0.35);
+  addCollider(-18, -23, 8.5, 7.0);
 
-  const mt = new THREE.Mesh(new THREE.CylinderGeometry(5.6, 6.2, 17, 18), new THREE.MeshStandardMaterial({ color: 0xc4a878, roughness: 0.85 }));
-  mt.position.set(17, 8.58, -22); mt.castShadow = true; mt.receiveShadow = true; scene.add(mt);
-  addCollider(17, -22, 6.5, 6.5);
+  const mt = new THREE.Mesh(new THREE.CylinderGeometry(5.2, 5.8, 17, 18), new THREE.MeshStandardMaterial({ color: 0xc4a878, roughness: 0.85 }));
+  mt.position.set(27, 8.58, -27); mt.castShadow = true; mt.receiveShadow = true; scene.add(mt);
+  addCollider(27, -27, 6.0, 6.0);
 
-  addBox(0.6, 20, 0.6, 0xf1f5f9, -18, 10.08, 18);
-  addBox(7.5, 1.4, 0.3, 0x00b5e2, -14.2, 18.88, 18);
-  addBox(7.5, 1.4, 0.3, 0xef3340, -14.2, 17.48, 18);
-  addBox(7.5, 1.4, 0.3, 0x509e2f, -14.2, 16.08, 18);
-  addCollider(-18, 18, 1.2, 1.2);
+  addBox(0.6, 20, 0.6, 0xf1f5f9, -20, 10.08, 20);
+  addBox(7.5, 1.4, 0.3, 0x00b5e2, -16.2, 18.88, 20);
+  addBox(7.5, 1.4, 0.3, 0xef3340, -16.2, 17.48, 20);
+  addBox(7.5, 1.4, 0.3, 0x509e2f, -16.2, 16.08, 20);
+  addCollider(-20, 20, 1.2, 1.2);
 
-  addBox(22, 13, 10, 0xe2c799, 0, 6.58, -36, scene, makeLitHouseTexture(0xe2c799, 0x334155, 0xfef08a, 5, 3));
-  addSign('DÖVLƏT SARAYI', '#334155', 0, 15.28, -30.5, 14, 3.2);
-  addCollider(0, -36, 11.2, 5.2);
+  addBox(16, 12, 8.5, 0xe2c799, -27, 6.58, -39, scene, makeLitHouseTexture(0xe2c799, 0x334155, 0xfef08a, 4, 3));
+  addSign('DÖVLƏT SARAYI', '#334155', -27, 14.48, -34.6, 12, 2.8);
+  addCollider(-27, -39, 8.2, 4.4);
 
-  // Polis Bölməsi
-  addBox(14, 7.2, 9, 0x1e3a8a, -36, 3.68, -38);
-  addSign('POLİS BÖLMƏSİ', '#1d4ed8', -36, 9.28, -33.2, 12, 2.8);
-  addCollider(-36, -38, 7.2, 4.7);
-  addBox(2.2, 1.5, 3.8, 0xf8fafc, -28, 0.91, -34);
-  addBox(2.24, 0.3, 3.84, 0x1d4ed8, -28, 0.86, -34);
-  addCollider(-28, -34, 1.4, 2.1);
+  addBox(13, 7.2, 8.5, 0x1e3a8a, 27, 3.68, -39);
+  addSign('POLİS BÖLMƏSİ', '#1d4ed8', 27, 9.28, -34.6, 11.5, 2.7);
+  addCollider(27, -39, 6.7, 4.4);
 
-  // 3 Qarajlı Yanğınsöndürmə
-  addBox(16, 7.2, 9, 0xb91c1c, -36, 3.68, 18);
-  [-41, -36, -31].forEach(gx => addBox(3.8, 4.2, 0.5, 0x334155, gx, 2.28, 22.6));
-  addSign('YANĞINSÖNDÜRMƏ', '#dc2626', -36, 9.28, 22.8, 13, 2.8);
-  addCollider(-36, 18, 8.2, 4.7);
+  addBox(15, 7.2, 8.5, 0xb91c1c, -34, 3.68, 27);
+  [-39, -34, -29].forEach(gx => addBox(3.4, 4.2, 0.5, 0x334155, gx, 2.28, 31.4));
+  addSign('YANĞINSÖNDÜRMƏ', '#dc2626', -34, 9.28, 31.6, 12.5, 2.7);
+  addCollider(-34, 27, 7.7, 4.4);
 
-  // Mərkəzi Xəstəxana
-  addBox(15, 9, 9, 0xf8fafc, 36, 4.58, -18);
-  addBox(1.4, 4.2, 0.5, 0xe11d48, 36, 6.28, -13.4);
-  addBox(4.2, 1.4, 0.5, 0xe11d48, 36, 6.28, -13.4);
-  addSign('XƏSTƏXANA 103', '#e11d48', 36, 10.88, -13.2, 12, 2.8);
-  addCollider(36, -18, 7.7, 4.7);
+  addBox(13, 9, 8.5, 0xf8fafc, 37, 4.58, -20);
+  addBox(1.4, 4.2, 0.5, 0xe11d48, 37, 6.28, -15.6);
+  addBox(4.2, 1.4, 0.5, 0xe11d48, 37, 6.28, -15.6);
+  addSign('XƏSTƏXANA 103', '#e11d48', 37, 10.88, -15.4, 11.5, 2.7);
+  addCollider(37, -20, 6.7, 4.4);
 
-  // M-Burger & TamMarket
-  addBox(11, 6, 8, 0xdc2626, 18, 3.08, 20);
-  addBox(11.4, 0.9, 8.4, 0xfacc15, 18, 6.48, 20);
-  addSign('M-BURGER', '#dc2626', 18, 8.48, 24.4, 9.5, 2.4);
-  addCollider(18, 20, 5.7, 4.2);
+  addBox(10, 6, 7.5, 0xdc2626, 18, 3.08, 24);
+  addBox(10.3, 0.9, 7.8, 0xfacc15, 18, 6.48, 24);
+  addSign('M-BURGER', '#dc2626', 18, 8.48, 28.0, 9.0, 2.3);
+  addCollider(18, 24, 5.2, 3.9);
 
-  addBox(12, 6, 8, 0x16a34a, 36, 3.08, 20);
-  addSign('TamMarket', '#15803d', 36, 8.28, 24.4, 10, 2.4);
-  addCollider(36, 20, 6.2, 4.2);
+  addBox(10.5, 6, 7.5, 0x16a34a, 37, 3.08, 24);
+  addSign('TamMarket', '#15803d', 37, 8.28, 28.0, 9.5, 2.3);
+  addCollider(37, 24, 5.4, 3.9);
 
-  // --- Sakin Evləri ---
   const houseSlots = [
-    [-82, -82], [-66, -82], [-82, -66], [-66, -66],
-    [66, -82],  [82, -82],  [66, -66],  [82, -66],
-    [-82, 66],  [-66, 66],  [-82, 82],  [-66, 82],
-    [66, 66],   [82, 66],   [66, 82],   [82, 82],
-    [-28, -82], [28, -82],  [-28, 82],  [28, 82]
+    [-88, -88], [-71, -88], [-88, -71], [-71, -71],
+    [71, -88],  [88, -88],  [71, -71],  [88, -71],
+    [-88, 71],  [-71, 71],  [-88, 88],  [-71, 88],
+    [71, 71],   [88, 71],   [71, 88],   [88, 88],
+    [-27, -88], [27, -88],  [-27, 88],  [27, 88]
   ];
   const residentObjects = [];
   const tagsContainer = document.getElementById('resident-tags');
@@ -629,22 +605,22 @@
     const slot = houseSlots[idx % houseSlots.length];
     const hx = slot[0], hz = slot[1];
     const hGroup = new THREE.Group(); hGroup.position.set(hx, 0.08, hz);
-    const w = 7.2, h = 4.6 + (idx % 3) * 1.4, d = 7.2;
+    const w = 6.6, h = 4.6 + (idx % 3) * 1.3, d = 6.6;
     addBox(w, h, d, res.wall || 0x334155, 0, h / 2, 0, hGroup, makeLitHouseTexture(res.wall || 0x334155, 0x1e293b, 0xfef08a, 3, 3));
-    addBox(w + 0.7, 1.1, d + 0.7, res.roof || 0x2563eb, 0, h + 0.55, 0, hGroup);
-    addBox(w * 0.65, 0.9, d * 0.65, res.roof || 0x2563eb, 0, h + 1.35, 0, hGroup);
+    addBox(w + 0.6, 1.0, d + 0.6, res.roof || 0x2563eb, 0, h + 0.5, 0, hGroup);
+    addBox(w * 0.65, 0.85, d * 0.65, res.roof || 0x2563eb, 0, h + 1.25, 0, hGroup);
     if (res.tree) {
-      addBox(0.7, 2.0, 0.7, 0x6b4423, 4.6, 1.0, 3.8, hGroup);
-      addBox(2.4, 2.4, 2.4, 0x228b22, 4.6, 2.8, 3.8, hGroup);
+      addBox(0.65, 1.9, 0.65, 0x6b4423, 4.1, 0.95, 3.4, hGroup);
+      addBox(2.2, 2.2, 2.2, 0x228b22, 4.1, 2.6, 3.4, hGroup);
     }
     scene.add(hGroup);
-    addCollider(hx, hz, w / 2 + 0.4, d / 2 + 0.4);
+    addCollider(hx, hz, w / 2 + 0.5, d / 2 + 0.5);
 
     const tagEl = document.createElement('div');
     tagEl.className = 'res-tag';
     tagEl.textContent = res.handle.trim();
     tagsContainer.appendChild(tagEl);
-    residentObjects.push({ handle: res.handle.trim().toLowerCase(), display: res.handle.trim(), x: hx, z: hz, topY: h + 2.48, el: tagEl });
+    residentObjects.push({ handle: res.handle.trim().toLowerCase(), display: res.handle.trim(), x: hx, z: hz, topY: h + 2.38, el: tagEl });
   });
   document.getElementById('res-count').textContent = residentObjects.length;
 
@@ -653,7 +629,7 @@
   const f2 = addBox(2.0, 6.2, 2.0, 0xfacc15, 0.4, 3.1, 0.4, fireGroup);
   fireGroup.visible = false; scene.add(fireGroup);
 
-  function checkCollision(nx, nz, radius = 1.8) {
+  function checkColliderCollision(nx, nz, radius = 1.8) {
     for (let i = 0; i < colliders.length; i++) {
       const c = colliders[i];
       if (Math.abs(nx - c.x) < c.halfW + radius && Math.abs(nz - c.z) < c.halfD + radius) return true;
@@ -661,102 +637,227 @@
     return false;
   }
 
-  // --- HƏRƏKƏT EDƏN POLİS VƏ TƏCİLİ YARDIM MAŞINLARI (Asfalt y = 0.16 üzərində) ---
   const npcVehicles = [];
-  function createNpcVehicle(kind, startX, startZ, axis, dir) {
+  const npcColors = [0xef4444, 0x3b82f6, 0xf59e0b, 0x10b981, 0xf97316, 0xe2e8f0, 0x8b5cf6, 0x06b6d4];
+
+  function getLaneCoord(roadCoord, axis, dir) {
+    return roadCoord + (axis === 'x' ? (dir > 0 ? 3.0 : -3.0) : (dir > 0 ? -3.0 : 3.0));
+  }
+
+  function createNpcVehicle(kind, roadCoord, axis, dir, posAlong, colorHex = null) {
     const g = new THREE.Group();
-    let sL, sR;
+    let sL = null, sR = null, spd = 0.28, rad = 2.2;
+
     if (kind === 'police') {
+      spd = 0.34;
       addBox(2.2, 0.92, 4.2, 0xf8fafc, 0, 0.8, 0, g);
       addBox(2.24, 0.28, 4.24, 0x1d4ed8, 0, 0.8, 0, g);
       addBox(1.8, 0.72, 2.0, 0xf1f5f9, 0, 1.54, -0.2, g);
       sL = addBox(0.55, 0.26, 0.38, 0xff0000, -0.38, 2.02, -0.2, g);
       sR = addBox(0.55, 0.26, 0.38, 0x0066ff,  0.38, 2.02, -0.2, g);
-    } else {
+    } else if (kind === 'ambulance') {
+      spd = 0.31;
       addBox(2.3, 1.65, 4.7, 0xf8fafc, 0, 1.16, -0.1, g);
       addBox(2.34, 0.28, 4.74, 0xe11d48, 0, 0.92, -0.1, g);
       sL = addBox(0.55, 0.26, 0.38, 0xff0000, -0.38, 2.12, 1.2, g);
       sR = addBox(0.55, 0.26, 0.38, 0x0066ff,  0.38, 2.12, 1.2, g);
+    } else if (kind === 'bus') {
+      spd = 0.22; rad = 4.2;
+      addBox(2.5, 2.2, 7.6, 0x16a34a, 0, 1.45, 0, g);
+      addBox(2.53, 0.45, 7.64, 0xf8fafc, 0, 1.55, 0, g);
+      addBox(2.1, 0.55, 0.2, 0xfacc15, 0, 2.25, 3.85, g);
+    } else if (kind === 'taxi') {
+      spd = 0.29;
+      addBox(2.2, 0.9, 4.1, 0x6b21a8, 0, 0.78, 0, g);
+      addBox(1.85, 0.72, 2.1, 0x581c87, 0, 1.5, -0.2, g);
+      addBox(0.75, 0.24, 0.35, 0xfacc15, 0, 2.0, 0.15, g);
+    } else {
+      spd = 0.25 + Math.random() * 0.08;
+      const col = colorHex || npcColors[Math.floor(Math.random() * npcColors.length)];
+      addBox(2.2, 0.9, 4.1, col, 0, 0.78, 0, g);
+      addBox(1.85, 0.72, 2.1, col, 0, 1.5, -0.2, g);
     }
-    [1.35, -1.35].forEach(wz => [-1.15, 1.15].forEach(wx => addBox(0.38, 0.76, 0.76, 0x111827, wx, 0.38, wz, g)));
-    g.position.set(startX, 0.16, startZ);
+
+    const zWheel = kind === 'bus' ? [2.5, -2.5] : [1.35, -1.35];
+    const xWheel = kind === 'bus' ? 1.32 : 1.15;
+    zWheel.forEach(wz => [-xWheel, xWheel].forEach(wx => addBox(0.38, 0.76, 0.76, 0x111827, wx, 0.38, wz, g)));
+
+    const fixedCoord = getLaneCoord(roadCoord, axis, dir);
+    const sx = axis === 'x' ? posAlong : fixedCoord;
+    const sz = axis === 'x' ? fixedCoord : posAlong;
+
+    g.position.set(sx, 0.16, sz);
+    g.rotation.y = axis === 'x' ? (dir > 0 ? Math.PI / 2 : -Math.PI / 2) : (dir > 0 ? 0 : Math.PI);
     scene.add(g);
-    npcVehicles.push({ group: g, sL, sR, axis, dir, speed: kind === 'police' ? 0.34 : 0.30 });
+    npcVehicles.push({ group: g, sL, sR, axis, dir, roadCoord, speed: spd, radius: rad, turnCooldown: 0 });
   }
 
-  // Sağ zolaq yerdəyişmələri (yol eni 12.4, mərkəzdən ±3.0)
-  createNpcVehicle('police',    -54, -3.0, 'x',  1);
-  createNpcVehicle('police',     54,  3.0, 'x', -1);
-  createNpcVehicle('ambulance',  3.0, -54, 'z',  1);
-  createNpcVehicle('ambulance', -3.0,  54, 'z', -1);
+  createNpcVehicle('police',     0,    'x',  1, -24);
+  createNpcVehicle('ambulance',  54,   'z', -1,  24);
+  createNpcVehicle('bus',        54,   'x', -1,  22);
+  createNpcVehicle('bus',       -54,   'z',  1, -22);
+  createNpcVehicle('taxi',       0,    'z',  1, -28);
+  createNpcVehicle('car',       -54,   'x',  1, -20, 0xef4444);
+  createNpcVehicle('car',        108,  'x', -1,  34, 0xf59e0b);
+  createNpcVehicle('car',       -108,  'z',  1, -34, 0x3b82f6);
+  createNpcVehicle('car',        0,    'x', -1,  38, 0x10b981);
+  createNpcVehicle('car',        54,   'z',  1, -38, 0x8b5cf6);
 
-  function nearestRoad(val) {
-    let best = roadLines[0], minD = Math.abs(val - best);
-    for (let i = 1; i < roadLines.length; i++) {
-      const d = Math.abs(val - roadLines[i]);
-      if (d < minD) { minD = d; best = roadLines[i]; }
+  function checkNpcToNpcCollision(idx, nx, nz, radius) {
+    for (let i = 0; i < npcVehicles.length; i++) {
+      if (i === idx) continue;
+      const o = npcVehicles[i];
+      const dist = Math.hypot(nx - o.group.position.x, nz - o.group.position.z);
+      if (dist < radius + o.radius + 1.6) return true;
     }
-    return best;
+    if (Math.hypot(nx - car.position.x, nz - car.position.z) < radius + 3.4) return true;
+    return false;
+  }
+
+  function respawnNpcOffscreen(v) {
+    const candidates = [
+      { road: 0,    axis: 'x', dir:  1, pos: -138 },
+      { road: 0,    axis: 'x', dir: -1, pos:  138 },
+      { road: 54,   axis: 'x', dir: -1, pos:  138 },
+      { road: -54,  axis: 'x', dir:  1, pos: -138 },
+      { road: 0,    axis: 'z', dir:  1, pos: -138 },
+      { road: 0,    axis: 'z', dir: -1, pos:  138 },
+      { road: 54,   axis: 'z', dir: -1, pos:  138 },
+      { road: -54,  axis: 'z', dir:  1, pos: -138 }
+    ];
+    const farOnes = candidates.filter(c => {
+      const fx = c.axis === 'x' ? c.pos : getLaneCoord(c.road, c.axis, c.dir);
+      const fz = c.axis === 'x' ? getLaneCoord(c.road, c.axis, c.dir) : c.pos;
+      return Math.hypot(fx - camera.position.x, fz - camera.position.z) > 125;
+    });
+    const pick = (farOnes.length ? farOnes : candidates)[Math.floor(Math.random() * (farOnes.length ? farOnes.length : candidates.length))];
+    const fixed = getLaneCoord(pick.road, pick.axis, pick.dir);
+    v.roadCoord = pick.road;
+    v.axis = pick.axis;
+    v.dir = pick.dir;
+    v.group.position.set(pick.axis === 'x' ? pick.pos : fixed, 0.16, pick.axis === 'x' ? fixed : pick.pos);
+    v.turnCooldown = 30;
   }
 
   function updateNpcVehicles() {
     const blink = Math.floor(clock * 0.8) % 2 === 0;
-    npcVehicles.forEach(v => {
-      v.sL.material.color.setHex(blink ? 0xff0000 : 0x550000);
-      v.sR.material.color.setHex(blink ? 0x001155 : 0x0066ff);
+    npcVehicles.forEach((v, idx) => {
+      if (v.sL && v.sR) {
+        v.sL.material.color.setHex(blink ? 0xff0000 : 0x550000);
+        v.sR.material.color.setHex(blink ? 0x001155 : 0x0066ff);
+      }
+      if (v.turnCooldown > 0) v.turnCooldown--;
 
+      const targetFixed = getLaneCoord(v.roadCoord, v.axis, v.dir);
       let nx = v.group.position.x;
       let nz = v.group.position.z;
 
       if (v.axis === 'x') {
         nx += v.dir * v.speed;
-        nz = nearestRoad(v.group.position.z) + (v.dir > 0 ? 3.0 : -3.0);
+        nz += (targetFixed - nz) * 0.25;
         v.group.rotation.y = v.dir > 0 ? Math.PI / 2 : -Math.PI / 2;
       } else {
         nz += v.dir * v.speed;
-        nx = nearestRoad(v.group.position.x) + (v.dir > 0 ? -3.0 : 3.0);
+        nx += (targetFixed - nx) * 0.25;
         v.group.rotation.y = v.dir > 0 ? 0 : Math.PI;
       }
 
-      // Kəsişmədə dönmə və ya sərhəd/maneə yoxlaması
-      const nearInterX = roadLines.find(rx => Math.abs(nx - rx) < 1.2);
-      const nearInterZ = roadLines.find(rz => Math.abs(nz - rz) < 1.2);
-      const outOfBounds = Math.abs(nx) > 132 || Math.abs(nz) > 132;
-      const hitObstacle = checkCollision(nx, nz, 1.7);
+      if (Math.abs(nx) > 142 || Math.abs(nz) > 142) {
+        respawnNpcOffscreen(v);
+        return;
+      }
 
-      if (outOfBounds || hitObstacle) {
+      if (checkColliderCollision(nx, nz, 1.8)) {
         v.dir *= -1;
-      } else if (nearInterX !== undefined && nearInterZ !== undefined && Math.random() < 0.025) {
-        if (v.axis === 'x') {
-          const newDir = Math.random() < 0.5 ? 1 : -1;
-          const candX = nearInterX + (newDir > 0 ? -3.0 : 3.0);
-          if (!checkCollision(candX, nz, 1.7)) {
-            v.axis = 'z'; v.dir = newDir; nx = candX;
-          }
-        } else {
-          const newDir = Math.random() < 0.5 ? 1 : -1;
-          const candZ = nearInterZ + (newDir > 0 ? 3.0 : -3.0);
-          if (!checkCollision(nx, candZ, 1.7)) {
-            v.axis = 'x'; v.dir = newDir; nz = candZ;
+        v.turnCooldown = 30;
+        return;
+      }
+
+      if (checkNpcToNpcCollision(idx, nx, nz, v.radius)) {
+        return;
+      }
+
+      if (v.turnCooldown === 0) {
+        const crossRoad = roadLines.find(rl => Math.abs((v.axis === 'x' ? nx : nz) - rl) < 0.7);
+        if (crossRoad !== undefined && Math.random() < 0.03) {
+          const nextAxis = v.axis === 'x' ? 'z' : 'x';
+          const nextDir = Math.random() < 0.5 ? 1 : -1;
+          const nextFixed = getLaneCoord(crossRoad, nextAxis, nextDir);
+          const candX = nextAxis === 'x' ? (nx + nextDir * 3.0) : nextFixed;
+          const candZ = nextAxis === 'x' ? nextFixed : (nz + nextDir * 3.0);
+          if (!checkColliderCollision(candX, candZ, 1.8) && !checkNpcToNpcCollision(idx, candX, candZ, v.radius)) {
+            v.roadCoord = crossRoad;
+            v.axis = nextAxis;
+            v.dir = nextDir;
+            v.turnCooldown = 40;
           }
         }
       }
 
-      v.group.position.x = Math.max(-133, Math.min(133, nx));
-      v.group.position.z = Math.max(-133, Math.min(133, nz));
+      v.group.position.x = nx;
+      v.group.position.z = nz;
       v.group.position.y = 0.16;
     });
   }
 
-  // --- Oyunçu Maşını ---
+  const pedestrians = [];
+  function createPedestrian(x, z, axis, dir, shirtColor) {
+    const pGroup = new THREE.Group();
+    const legL = addBox(0.22, 0.65, 0.22, 0x1e293b, -0.14, 0.325, 0, pGroup);
+    const legR = addBox(0.22, 0.65, 0.22, 0x1e293b,  0.14, 0.325, 0, pGroup);
+    addBox(0.56, 0.72, 0.32, shirtColor, 0, 1.01, 0, pGroup);
+    addBox(0.36, 0.36, 0.36, 0xf1c27d, 0, 1.55, 0, pGroup);
+    pGroup.position.set(x, 0.08, z);
+    scene.add(pGroup);
+    pedestrians.push({ group: pGroup, legL, legR, axis, dir, speed: 0.065 + Math.random() * 0.03, phase: Math.random() * 6.28 });
+  }
+
+  const pedConfigs = [
+    [-6.8, -18, 'z',  1, 0x3b82f6],
+    [ 6.8,  18, 'z', -1, 0xf97316],
+    [ 22,  -6.8, 'x', -1, 0x22c55e],
+    [-22,   6.8, 'x',  1, 0xeab308],
+    [47.2, -24, 'z',  1, 0xec4899],
+    [-47.2, 24, 'z', -1, 0x8b5cf6],
+    [24,   47.2, 'x', -1, 0x14b8a6],
+    [-24, -47.2, 'x',  1, 0xf43f5e]
+  ];
+  pedConfigs.forEach(cfg => createPedestrian(cfg[0], cfg[1], cfg[2], cfg[3], cfg[4]));
+
+  function updatePedestrians() {
+    pedestrians.forEach(p => {
+      p.phase += 0.22;
+      p.legL.rotation.x = Math.sin(p.phase) * 0.55;
+      p.legR.rotation.x = -Math.sin(p.phase) * 0.55;
+
+      let nx = p.group.position.x;
+      let nz = p.group.position.z;
+      if (p.axis === 'x') {
+        nx += p.dir * p.speed;
+        p.group.rotation.y = p.dir > 0 ? Math.PI / 2 : -Math.PI / 2;
+      } else {
+        nz += p.dir * p.speed;
+        p.group.rotation.y = p.dir > 0 ? 0 : Math.PI;
+      }
+
+      if (Math.abs(nx) > 125 || Math.abs(nz) > 125 || checkColliderCollision(nx, nz, 0.75)) {
+        p.dir *= -1;
+      } else {
+        p.group.position.x = nx;
+        p.group.position.z = nz;
+      }
+      p.group.position.y = 0.08;
+    });
+  }
+
   const car = new THREE.Group();
   let sirenL, sirenR, currentType = 'taxi', plateText = '10-AA-100';
 
   const spawnPoints = {
-    taxi:      { x: -14, z: 26, rot: 0 },
-    police:    { x: -20, z: -30, rot: Math.PI / 2 },
-    fire:      { x: -22, z: 20, rot: Math.PI / 2 },
-    ambulance: { x: 24, z: -18, rot: -Math.PI / 2 }
+    taxi:      { x: -3.0,  z:  26.0, rot: 0 },
+    police:    { x: -54.0, z:  -3.0, rot: Math.PI / 2 },
+    fire:      { x: -26.0, z:  57.0, rot: Math.PI / 2 },
+    ambulance: { x:  54.0, z:   3.0, rot: -Math.PI / 2 }
   };
   const vehicleConfigs = {
     taxi:      { rate: 1.3, p: 'Müştərini götür', d: 'Ünvana çatdır' },
@@ -777,7 +878,7 @@
 
   function buildCar(type, moveToSpawn = false, resetMission = true) {
     while (car.children.length) car.remove(car.children[0]);
-    if (sirenActive) toggleSiren();
+    stopSiren();
     sirenL = null; sirenR = null;
 
     if (type === 'taxi') {
@@ -918,11 +1019,11 @@
   });
 
   const spots = [
-    { x: 18, z: 26, name: 'M-Burger yanı' },
-    { x: 36, z: 26, name: 'TamMarket yanı' },
-    { x: 0, z: -28, name: 'Dövlət Sarayı qarşısı' },
-    { x: -17, z: -14, name: 'Alov Qüllələri' },
-    { x: 17, z: -14, name: 'Qız Qalası' }
+    { x: 18, z: 32, name: 'M-Burger yanı' },
+    { x: 37, z: 32, name: 'TamMarket yanı' },
+    { x: -27, z: -31, name: 'Dövlət Sarayı qarşısı' },
+    { x: -18, z: -14, name: 'Alov Qüllələri' },
+    { x: 27, z: -18, name: 'Qız Qalası' }
   ];
   let stage = 'pickup', pickupSpot = spots[0], dropoffSpot = spots[2], activeSpot = pickupSpot;
   const marker = new THREE.Mesh(
@@ -994,8 +1095,6 @@
   bindTouch('btn-up', 'up'); bindTouch('btn-down', 'down'); bindTouch('btn-left', 'left'); bindTouch('btn-right', 'right');
   document.getElementById('btn-horn').addEventListener('click', toggleSiren);
 
-  const arrowEl = document.getElementById('arrow-icon');
-  const compassTextEl = document.getElementById('compass-text');
   const projVec = new THREE.Vector3();
 
   function animate() {
@@ -1006,6 +1105,7 @@
     trafficLights.forEach(tl => tl.lightMesh.material.color.setHex(isRedLight ? 0xef4444 : 0x22c55e));
 
     updateNpcVehicles();
+    updatePedestrians();
 
     if (isRaining) {
       const arr = rainMesh.geometry.attributes.position.array;
@@ -1043,10 +1143,23 @@
     const carRadius = currentType === 'fire' ? 2.1 : 1.8;
     const nextX = car.position.x + Math.sin(car.rotation.y) * speed;
     const nextZ = car.position.z + Math.cos(car.rotation.y) * speed;
-    if (!checkCollision(nextX, nextZ, carRadius)) {
+
+    let hitNpc = false;
+    for (let i = 0; i < npcVehicles.length; i++) {
+      const o = npcVehicles[i];
+      if (Math.hypot(nextX - o.group.position.x, nextZ - o.group.position.z) < carRadius + (o.radius * 0.5)) {
+        hitNpc = true; break;
+      }
+    }
+
+    if (!checkColliderCollision(nextX, nextZ, carRadius) && !hitNpc) {
       car.position.x = Math.max(-135, Math.min(135, nextX));
       car.position.z = Math.max(-135, Math.min(135, nextZ));
-    } else speed *= -0.3;
+    } else if (checkColliderCollision(nextX, nextZ, carRadius)) {
+      speed *= -0.25;
+    } else {
+      speed = 0;
+    }
 
     if (gameStarted && isRedLight && !sirenActive && Math.abs(speed) > 0.15 && Date.now() - lastFineMs > 4000) {
       for (let i = 0; i < trafficLights.length; i++) {
@@ -1084,8 +1197,6 @@
       }
     }
 
-    arrowEl.style.transform = `rotate(${-(Math.atan2(dx, dz) - car.rotation.y)}rad)`;
-    compassTextEl.textContent = `${currentType === 'fire' ? 'Yanğın' : (stage === 'pickup' ? 'Götür' : 'Çatdır')}: ${Math.round(distToTarget)}m`;
     marker.scale.setScalar(1 + Math.sin(clock * 0.8) * 0.12);
 
     if (sirenL && sirenR && currentType !== 'taxi') {
@@ -1131,4 +1242,5 @@
   });
 </script>
 </body>
-</html>
+  </html>
+  
