@@ -21,29 +21,48 @@
 
     #start-screen {
       position: fixed; inset: 0; z-index: 100;
-      background: radial-gradient(circle at top, rgba(15, 23, 42, 0.86), rgba(2, 6, 23, 0.96));
+      background: radial-gradient(circle at top, rgba(15, 23, 42, 0.88), rgba(2, 6, 23, 0.97));
       backdrop-filter: blur(8px);
       display: flex; align-items: center; justify-content: center; padding: 20px;
     }
     #start-screen.hidden { display: none; }
     .start-box {
-      max-width: 420px; width: 100%;
-      background: rgba(15, 23, 42, 0.92);
+      max-width: 440px; width: 100%;
+      background: rgba(15, 23, 42, 0.94);
       border: 1px solid rgba(251, 146, 60, 0.4);
-      border-radius: 20px; padding: 26px 22px; text-align: center;
+      border-radius: 20px; padding: 24px 20px; text-align: center;
       box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
     }
     .start-badge {
       display: inline-block; background: rgba(249, 115, 22, 0.18); color: #fb923c;
       border: 1px solid rgba(249, 115, 22, 0.4); padding: 4px 12px; border-radius: 999px;
-      font-size: 11px; font-weight: 800; letter-spacing: 0.6px; margin-bottom: 10px;
+      font-size: 11px; font-weight: 800; letter-spacing: 0.6px; margin-bottom: 8px;
     }
-    .start-title { font-size: 24px; font-weight: 900; letter-spacing: 0.5px; }
-    .start-desc { font-size: 13px; color: #cbd5e1; margin-top: 8px; line-height: 1.45; }
+    .start-title { font-size: 23px; font-weight: 900; letter-spacing: 0.4px; }
+    .start-desc { font-size: 12.5px; color: #cbd5e1; margin-top: 7px; line-height: 1.45; }
+
+    .start-vote-box {
+      margin-top: 14px; text-align: left; display: flex; flex-direction: column; gap: 7px;
+      background: rgba(2, 6, 23, 0.55); border: 1px solid rgba(148, 163, 184, 0.2);
+      border-radius: 14px; padding: 12px;
+    }
+    .start-vote-label { font-size: 12px; font-weight: 800; color: #fde047; margin-bottom: 2px; }
+    .vote-choice {
+      background: rgba(15, 23, 42, 0.9); border: 1px solid rgba(255,255,255,0.18);
+      border-radius: 10px; padding: 9px 12px; color: #fff; text-align: left;
+      font-size: 12.5px; font-weight: 800; cursor: pointer;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .vote-choice:hover:not(:disabled) { border-color: #f97316; background: rgba(249, 115, 22, 0.15); }
+    .vote-choice.selected { border-color: #22c55e; background: rgba(34, 197, 94, 0.2); }
+    .vote-choice:disabled { opacity: 0.78; cursor: default; }
+    .vote-badge { background: rgba(255,255,255,0.12); padding: 2px 8px; border-radius: 999px; font-size: 11px; color: #fb923c; }
+    .vote-hint { font-size: 11px; color: #94a3b8; text-align: center; margin-top: 2px; }
+
     .start-btn {
-      margin-top: 20px; width: 100%;
+      margin-top: 16px; width: 100%;
       background: linear-gradient(135deg, #f97316, #ea580c);
-      border: none; border-radius: 14px; padding: 14px 20px;
+      border: none; border-radius: 14px; padding: 13px 20px;
       color: #fff; font-size: 16px; font-weight: 900; letter-spacing: 0.4px;
       cursor: pointer; box-shadow: 0 10px 25px rgba(249, 115, 22, 0.4);
     }
@@ -81,20 +100,13 @@
     .money { color: #4ade80; font-weight: 800; font-size: 14px; }
     .mission { color: #fde047; font-weight: 700; font-size: 11px; margin-top: 2px; }
 
-    #resident-tags { position: fixed; inset: 0; pointer-events: none; z-index: 12; overflow: hidden; }
-    .res-tag {
-      position: absolute; transform: translate(-50%, -100%);
-      background: rgba(15, 23, 42, 0.88); border: 1px solid rgba(255,255,255,0.25);
-      color: #f8fafc; padding: 2px 7px; border-radius: 7px; font-size: 11px; font-weight: 700; white-space: nowrap;
+    #front-cam-badge {
+      display: none; position: fixed; bottom: 84px; left: 50%; transform: translateX(-50%);
+      z-index: 25; pointer-events: none;
+      background: rgba(15, 23, 42, 0.9); border: 1px solid #38bdf8; color: #7dd3fc;
+      padding: 6px 14px; border-radius: 999px; font-size: 12px; font-weight: 800;
     }
-    .res-tag.found { background: #f97316; color: #fff; border-color: #fff; font-size: 12px; z-index: 15; }
-
-    .bottom-vote-bar { position: fixed; bottom: 82px; left: 50%; transform: translateX(-50%); z-index: 20; pointer-events: auto; }
-    .vote-pill {
-      background: rgba(15, 23, 42, 0.92); border: 1px solid rgba(148, 163, 184, 0.32);
-      color: #f8fafc; border-radius: 999px; padding: 8px 16px; font-size: 12px; font-weight: 800;
-      cursor: pointer; display: flex; align-items: center; gap: 6px; box-shadow: 0 6px 20px rgba(0,0,0,0.45);
-    }
+    #front-cam-badge.active { display: block; }
 
     .controls {
       position: fixed; bottom: 14px; left: 16px; right: 16px;
@@ -145,15 +157,6 @@
     .car-option.active { border-color: #f97316; background: rgba(249, 115, 22, 0.18); }
     .car-option small { display: block; color: #94a3b8; font-weight: 500; font-size: 10px; margin-top: 2px; }
     .save-btn { background: #22c55e; border: none; color: #052e16; font-weight: 800; padding: 8px 13px; border-radius: 8px; cursor: pointer; }
-    .vote-choice {
-      background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(255,255,255,0.18);
-      border-radius: 12px; padding: 12px 14px; color: #fff; text-align: left;
-      font-size: 13px; font-weight: 800; cursor: pointer; display: flex; justify-content: space-between; align-items: center;
-    }
-    .vote-choice.selected { border-color: #22c55e; background: rgba(34, 197, 94, 0.2); }
-    .vote-choice:disabled { opacity: 0.75; cursor: default; }
-    .vote-badge { background: rgba(255,255,255,0.12); padding: 3px 9px; border-radius: 999px; font-size: 12px; color: #fb923c; }
-    .vote-hint { font-size: 11px; color: #94a3b8; text-align: center; }
 
     #toast {
       position: fixed; top: 50px; left: 50%; transform: translateX(-50%);
@@ -177,14 +180,23 @@
     <div class="start-badge">BAKI 3D • REAL MEMARLIQ</div>
     <div class="start-title">Bakı Sürücü & Sakinlər</div>
     <div class="start-desc">
-      Yollar tam təmizləndi, tikililər bloklara oturduldu. Olimpiya Stadionu, 28 Mall, Alov Qüllələri, Qız Qalası, Dövlət Sarayı, 103 və YPX.
+      Bütün binalar və ağaclar yaşıl otluqdadır. Oyunda boş yerə 3 san basıb saxlasan kamera maşının önünü göstərəcək.
     </div>
+
+    <div class="start-vote-box">
+      <div class="start-vote-label">📦 Növbəti nə tikilsin?</div>
+      <button class="vote-choice" data-vote="park"><span>🌳 Yeni Bulvar Parkı</span><span class="vote-badge" id="v-park">0 səs</span></button>
+      <button class="vote-choice" data-vote="tower"><span>🔥 4-cü Alov Qülləsi</span><span class="vote-badge" id="v-tower">0 səs</span></button>
+      <button class="vote-choice" data-vote="market"><span>🛒 Əlavə TamMarket</span><span class="vote-badge" id="v-market">0 səs</span></button>
+      <div class="vote-hint" id="vote-status">Hər kəs yalnız 1 seçimi və 1 dəfə səs verə bilər.</div>
+    </div>
+
     <button class="start-btn" id="btn-start-game">▶ Oyuna başla</button>
   </div>
 </div>
 
 <div id="game-container"></div>
-<div id="resident-tags"></div>
+<div id="front-cam-badge">📷 Ön Kamera Aktivdir (buraxanda qayıdacaq)</div>
 
 <div class="top-bar">
   <div class="city-mini">
@@ -205,10 +217,6 @@
       <div class="mission" id="mission">Missiya hazırlanır...</div>
     </div>
   </div>
-</div>
-
-<div class="bottom-vote-bar">
-  <button class="vote-pill" id="open-vote">📦 Növbəti nə tikilsin?</button>
 </div>
 
 <div id="modal-backdrop">
@@ -239,17 +247,6 @@
       <input class="modal-input" id="plate-input" maxlength="10" value="10-AA-100" />
       <button class="save-btn" id="save-plate">Tətbiq et</button>
     </div>
-  </div>
-
-  <div class="modal-card" id="vote-panel">
-    <div class="modal-header">
-      <div class="modal-title">📦 Növbəti nə tikilsin?</div>
-      <button class="close-btn" data-close>✕</button>
-    </div>
-    <button class="vote-choice" data-vote="park"><span>🌳 Yeni Bulvar Parkı</span><span class="vote-badge" id="v-park">0 səs</span></button>
-    <button class="vote-choice" data-vote="tower"><span>🔥 4-cü Alov Qülləsi</span><span class="vote-badge" id="v-tower">0 səs</span></button>
-    <button class="vote-choice" data-vote="market"><span>🛒 Əlavə TamMarket</span><span class="vote-badge" id="v-market">0 səs</span></button>
-    <div class="vote-hint" id="vote-status">Hər kəs yalnız 1 seçimi və 1 dəfə səs verə bilər.</div>
   </div>
 </div>
 
@@ -392,7 +389,6 @@
     }
     return new THREE.CanvasTexture(canvas);
   }
-
   function makeStoneTexture(baseHex, mortarHex) {
     const canvas = document.createElement('canvas'); canvas.width = 128; canvas.height = 128;
     const ctx = canvas.getContext('2d');
@@ -405,7 +401,6 @@
     }
     return new THREE.CanvasTexture(canvas);
   }
-
   function makeSignTexture(text, bg) {
     const canvas = document.createElement('canvas'); canvas.width = 768; canvas.height = 192;
     const ctx = canvas.getContext('2d');
@@ -416,7 +411,6 @@
     ctx.shadowColor = 'rgba(0,0,0,0.65)'; ctx.shadowBlur = 8; ctx.fillText(text, 384, 100);
     const tex = new THREE.CanvasTexture(canvas); tex.anisotropy = 4; return tex;
   }
-
   function makePlateTexture(plateText) {
     const canvas = document.createElement('canvas'); canvas.width = 512; canvas.height = 140;
     const ctx = canvas.getContext('2d');
@@ -490,9 +484,7 @@
     mesh.position.set(x, y, z); scene.add(mesh);
   }
 
-  // --- Dəqiq Yol-Blok Şəbəkəsi (720x720) ---
-  // Yollar: -210, -105, 0, 105, 210 (yol eni 13.0, səki 17.6 -> yarım-səki 8.8)
-  // Blok mərkəzləri: -157.5, -52.5, 52.5, 157.5 (blok genişliyi ~87.4)
+  // --- Yol-Blok Şəbəkəsi (720x720) ---
   addBox(720, 1.0, 720, 0x2d6a3e, 0, -0.5, 0);
   const roadLines = [-210, -105, 0, 105, 210];
   roadLines.forEach(c => {
@@ -523,16 +515,26 @@
   [[9.2, 9.2], [-9.2, -9.2], [114.2, 9.2], [-114.2, 9.2]].forEach(([x, z]) => addTrafficLight(x, z));
   let isRedLight = false, lastFineMs = 0;
 
-  // --- Ağaclar (blok kənarlarında, yoldan uzaq) ---
+  // --- Ağaclar (Yalnız Yaşıl Otluq Blokların Daxilində) ---
   const treeSpots = [];
+  function isOnGrassBlock(x, z, margin = 12) {
+    for (const r of roadLines) {
+      if (Math.abs(x - r) < 8.8 + margin || Math.abs(z - r) < 8.8 + margin) return false;
+    }
+    return true;
+  }
   function addCityTree(x, z) {
+    if (!isOnGrassBlock(x, z, 4)) return;
     addBox(0.75, 2.5, 0.75, 0x6b4423, x, 1.33, z);
     addBox(3.0, 3.2, 3.0, 0x1f7a38, x, 3.8, z);
     addCollider(x, z, 1.1, 1.1); treeSpots.push({ x, z, name: 'Şəhər ağacı' });
   }
-  [[-52.5, -24], [52.5, 24], [-157.5, -24], [157.5, 24], [0, -52.5], [0, 52.5]].forEach(([x, z]) => addCityTree(x, z));
+  [
+    [-52.5, -36], [52.5, 36], [-157.5, -36], [157.5, 36],
+    [-52.5, 52.5], [52.5, -52.5], [-157.5, -52.5], [157.5, 157.5]
+  ].forEach(([x, z]) => addCityTree(x, z));
 
-  // --- 95% Daha Real Bakı Memarlığı (Hamısı Blok Mərkəzlərində) ---
+  // --- Binalar (Hamısı Yaşıl Blok Mərkəzlərində) ---
   // 1. Alov Qüllələri — (-157.5, -157.5)
   const flameTex = makeFacadeTexture(0x0f172a, 0x38bdf8, 0x7dd3fc, 10, 4, true);
   function buildFlameTower(ox, oz, h, rotY) {
@@ -568,7 +570,7 @@
   addSign('QIZ QALASI', '#b45309', 157.5, 34, 157.5, 14, 3.0);
   addCollider(157.5, 157.5, 12.5, 11.5);
 
-  // 3. Dövlət Sarayı — (-157.5, 0) yerinə blok mərkəzi (-157.5, 52.5)
+  // 3. Dövlət Sarayı — (-157.5, 52.5)
   const palaceTex = makeFacadeTexture(0xe8d5b5, 0x1e293b, 0xfef08a, 8, 4, false);
   const palaceG = new THREE.Group(); palaceG.position.set(-157.5, 0.08, 52.5);
   addBox(38, 16, 22, 0xe8d5b5, 0, 8, 0, palaceG, palaceTex);
@@ -582,14 +584,14 @@
   addSign('DÖVLƏT SARAYI', '#334155', -157.5, 32, 52.5, 17, 3.2);
   addCollider(-157.5, 52.5, 20, 14);
 
-  // 4. Polis Bölməsi (YPX) — (0, -157.5)
+  // 4. Polis Bölməsi — (-52.5, -157.5)
   const policeTex = makeFacadeTexture(0x1e3a8a, 0x0f172a, 0x93c5fd, 6, 3, false);
-  addBox(28, 10, 18, 0x1e3a8a, 0, 5.08, -157.5, scene, policeTex);
-  addBox(30, 1.1, 20, 0xf8fafc, 0, 10.6, -157.5);
-  addSign('POLİS BÖLMƏSİ', '#1d4ed8', 0, 14.2, -147.8, 16, 3.0);
-  addCollider(0, -157.5, 15.5, 10.5);
+  addBox(28, 10, 18, 0x1e3a8a, -52.5, 5.08, -157.5, scene, policeTex);
+  addBox(30, 1.1, 20, 0xf8fafc, -52.5, 10.6, -157.5);
+  addSign('POLİS BÖLMƏSİ', '#1d4ed8', -52.5, 14.2, -147.8, 16, 3.0);
+  addCollider(-52.5, -157.5, 15.5, 10.5);
 
-  // 5. Xəstəxana 103 — (157.5, 0) yerinə (157.5, 52.5)
+  // 5. Xəstəxana 103 — (157.5, 52.5)
   const hospTex = makeFacadeTexture(0xf8fafc, 0x0284c7, 0xe0f2fe, 7, 3, false);
   addBox(32, 12, 18, 0xf8fafc, 157.5, 6.08, 52.5, scene, hospTex);
   addBox(2.2, 6.0, 0.8, 0xe11d48, 157.5, 9.2, 61.8);
@@ -619,26 +621,26 @@
   addSign('OLİMPİYA STADİONU', '#0f766e', 157.5, 19.5, -122.5, 20, 3.5);
   addCollider(157.5, -157.5, 36.5, 36.5);
 
-  // 8. 28 Mall — (0, 157.5)
+  // 8. 28 Mall — (52.5, 157.5)
   const mallTex = makeFacadeTexture(0x1e293b, 0x0f172a, 0x38bdf8, 12, 3, false);
-  const mallG = new THREE.Group(); mallG.position.set(0, 0.08, 157.5);
+  const mallG = new THREE.Group(); mallG.position.set(52.5, 0.08, 157.5);
   addBox(56, 12.5, 24, 0x1e293b, 0, 6.25, 0, mallG, mallTex);
   addBox(57.2, 1.6, 25.2, 0xf97316, 0, 13.2, 0, mallG);
   addBox(22, 3.2, 6.5, 0x0f172a, 0, 1.6, 14.5, mallG);
   scene.add(mallG);
-  addSign('28 MALL', '#ea580c', 0, 16.5, 170.6, 18, 3.4);
-  addCollider(0, 157.5, 29, 14.5);
+  addSign('28 MALL', '#ea580c', 52.5, 16.5, 170.6, 18, 3.4);
+  addCollider(52.5, 157.5, 29, 14.5);
 
   const buildingSpots = [
-    { x: 0,      z: 141.5,  name: '28 Mall' },
+    { x: 52.5,   z: 138.5,  name: '28 Mall' },
     { x: -135,   z: 52.5,   name: 'Dövlət Sarayı' },
-    { x: 0,      z: -145.5, name: 'Polis Bölməsi' },
+    { x: -52.5,  z: -145.5, name: 'Polis Bölməsi' },
     { x: 138.5,  z: 52.5,   name: 'Xəstəxana 103' },
     { x: 157.5,  z: -119.5, name: 'Olimpiya Stadionu' },
     { x: 157.5,  z: 144.5,  name: 'Qız Qalası' },
     { x: -157.5, z: -135.5, name: 'Alov Qüllələri' }
   ];
-  const fireTargets = [...buildingSpots, ...treeSpots];
+  const fireTargets = [...buildingSpots, ...(treeSpots.length ? treeSpots : buildingSpots)];
 
   const residentObjects = [];
   document.getElementById('res-count').textContent = residentObjects.length;
@@ -674,7 +676,6 @@
       : new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.55 });
     const mesh = new THREE.Mesh(geo, mat); mesh.castShadow = true; return mesh;
   }
-
   function buildDetailedVehicle(group, opts) {
     const { length, width, bodyColor, cabinColor, wheelRadius, wheelWidth, wheelZ, wheelX, hasRoofLight, roofLightColor, hasSiren, sirenColor1, sirenColor2, sirenY, sirenZ } = opts;
     addBox(width, 0.85, length, bodyColor, 0, 0.78, 0, group);
@@ -815,10 +816,10 @@
     });
   }
 
-  const thiefNpc = createPedestrian(0, 141, 'x', 1, 0x111827, true);
+  const thiefNpc = createPedestrian(52.5, 138, 'x', 1, 0x111827, true);
   const patientNpc = createPedestrian(138, 52.5, 'x', 1, 0xfef08a, true);
   const passengerProfiles = [{ label: 'Qadın sərnişin', color: 0xec4899 }, { label: 'Kişi sərnişin', color: 0x3b82f6 }, { label: 'Yaşlı sakin', color: 0x94a3b8 }];
-  const passengerNpc = createPedestrian(0, 141, 'x', 1, 0xec4899, true);
+  const passengerNpc = createPedestrian(52.5, 138, 'x', 1, 0xec4899, true);
   let passengerState = 'waiting', pendingTaxiPayout = 0;
 
   // --- Oyunçu Maşını ---
@@ -841,22 +842,21 @@
 
   // --- Modallar ---
   const backdrop = document.getElementById('modal-backdrop');
-  const panels = { search: document.getElementById('search-panel'), garage: document.getElementById('garage-panel'), vote: document.getElementById('vote-panel') };
+  const panels = { search: document.getElementById('search-panel'), garage: document.getElementById('garage-panel') };
   function openPanel(name) { Object.values(panels).forEach(p => p.classList.remove('active')); panels[name].classList.add('active'); backdrop.classList.add('open'); if (name === 'search') setTimeout(() => document.getElementById('insta-search').focus(), 50); }
   function closeAllModals() { backdrop.classList.remove('open'); }
   document.getElementById('open-search').addEventListener('click', () => openPanel('search'));
   document.getElementById('open-garage').addEventListener('click', () => openPanel('garage'));
-  document.getElementById('open-vote').addEventListener('click', () => openPanel('vote'));
   document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', closeAllModals));
   backdrop.addEventListener('click', e => { if (e.target === backdrop) closeAllModals(); });
 
-  let focusTarget = null, foundHandle = "";
+  let focusTarget = null;
   function findResidentHouse() {
     const q = document.getElementById('insta-search').value.trim().toLowerCase().replace(/^@/, '');
     if (!q) { showToast('İstifadəçi adını yazın', true); return; }
     const match = residentObjects.find(r => r.handle === q || r.handle.includes(q));
     if (!match) { showToast('Bu adla ev hələ tikilməyib', true); return; }
-    foundHandle = match.handle; focusTarget = { x: match.x, z: match.z, until: Date.now() + 4500 };
+    focusTarget = { x: match.x, z: match.z, until: Date.now() + 4500 };
     closeAllModals(); showToast(`Tapıldı: ${match.display} evi!`);
   }
   document.getElementById('btn-find-insta').addEventListener('click', findResidentHouse);
@@ -869,20 +869,46 @@
     document.getElementById('hud-plate').textContent = plateText; buildCar(currentType, false, false); closeAllModals(); showToast('Nömrə yeniləndi: ' + plateText);
   });
 
+  // --- Səsvermə (Yalnız Giriş Ekranında) ---
   const VOTE_KEY = 'baki_city_votes_v1', MY_VOTE_KEY = 'baki_city_my_vote_v1';
   let votes = JSON.parse(localStorage.getItem(VOTE_KEY) || '{"park":0,"tower":0,"market":0}'), myVote = localStorage.getItem(MY_VOTE_KEY) || null;
   function renderVotes() {
-    document.getElementById('v-park').textContent = votes.park + ' səs'; document.getElementById('v-tower').textContent = votes.tower + ' səs'; document.getElementById('v-market').textContent = votes.market + ' səs';
+    document.getElementById('v-park').textContent = votes.park + ' səs';
+    document.getElementById('v-tower').textContent = votes.tower + ' səs';
+    document.getElementById('v-market').textContent = votes.market + ' səs';
     document.querySelectorAll('.vote-choice').forEach(btn => { const k = btn.dataset.vote; btn.classList.toggle('selected', myVote === k); btn.disabled = Boolean(myVote); });
     document.getElementById('vote-status').textContent = myVote ? 'Səsiniz qeydə alınıb (1 nəfər = 1 səs).' : 'Hər kəs yalnız 1 seçimi və 1 dəfə səs verə bilər.';
   }
   renderVotes();
   document.querySelectorAll('.vote-choice').forEach(btn => {
-    btn.addEventListener('click', () => { if (myVote) { showToast('Artıq səs vermisiniz!', true); return; } const k = btn.dataset.vote; votes[k] = (votes[k] || 0) + 1; myVote = k; localStorage.setItem(VOTE_KEY, JSON.stringify(votes)); localStorage.setItem(MY_VOTE_KEY, myVote); renderVotes(); showToast('Səsiniz əlavə olundu (+1)'); });
+    btn.addEventListener('click', () => {
+      if (myVote) { showToast('Artıq səs vermisiniz!', true); return; }
+      const k = btn.dataset.vote; votes[k] = (votes[k] || 0) + 1; myVote = k;
+      localStorage.setItem(VOTE_KEY, JSON.stringify(votes)); localStorage.setItem(MY_VOTE_KEY, myVote);
+      renderVotes(); showToast('Səsiniz əlavə olundu (+1)');
+    });
   });
 
   const camModes = ['isometric', 'chase', 'top'], camNames = ['İzometrik', 'Arxadan', 'Yuxarıdan']; let camIndex = 0;
   document.getElementById('btn-cam').addEventListener('click', () => { camIndex = (camIndex + 1) % camModes.length; document.getElementById('cam-label').textContent = camNames[camIndex]; });
+
+  // --- Boş Yerə 3 San Basıb Saxlamaq -> Maşının Ön Kamerası ---
+  let holdTimer = null, frontCamActive = false;
+  const frontCamBadge = document.getElementById('front-cam-badge');
+  function cancelHoldFrontCam() {
+    if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
+    if (frontCamActive) { frontCamActive = false; frontCamBadge.classList.remove('active'); }
+  }
+  renderer.domElement.addEventListener('pointerdown', e => {
+    if (!gameStarted || backdrop.classList.contains('open')) return;
+    cancelHoldFrontCam();
+    holdTimer = setTimeout(() => {
+      frontCamActive = true;
+      frontCamBadge.classList.add('active');
+    }, 3000);
+  });
+  window.addEventListener('pointerup', cancelHoldFrontCam);
+  window.addEventListener('pointercancel', cancelHoldFrontCam);
 
   // --- Missiyalar ---
   const hospitalDrop = { x: 138.5, z: 52.5, name: 'Xəstəxana 103' };
@@ -1028,9 +1054,22 @@
 
     marker.scale.setScalar(1 + Math.sin(clock * 0.8) * 0.12);
     let lookAtX = car.position.x, lookAtZ = car.position.z, desiredCam;
-    if (focusTarget && Date.now() < focusTarget.until) { lookAtX = focusTarget.x; lookAtZ = focusTarget.z; desiredCam = new THREE.Vector3(focusTarget.x + 28, 30, focusTarget.z + 28); }
-    else { focusTarget = null; const mode = camModes[camIndex]; if (mode === 'chase') desiredCam = new THREE.Vector3(car.position.x - Math.sin(car.rotation.y) * 14, car.position.y + 7.5, car.position.z - Math.cos(car.rotation.y) * 14); else if (mode === 'top') desiredCam = new THREE.Vector3(car.position.x, 96, car.position.z + 0.1); else desiredCam = new THREE.Vector3(car.position.x + 42, 46, car.position.z + 42); }
-    camera.position.lerp(desiredCam, 0.085); camera.lookAt(lookAtX, 1.2, lookAtZ);
+    if (focusTarget && Date.now() < focusTarget.until) {
+      lookAtX = focusTarget.x; lookAtZ = focusTarget.z; desiredCam = new THREE.Vector3(focusTarget.x + 28, 30, focusTarget.z + 28);
+    } else if (frontCamActive) {
+      desiredCam = new THREE.Vector3(
+        car.position.x + Math.sin(car.rotation.y) * 14,
+        car.position.y + 5.2,
+        car.position.z + Math.cos(car.rotation.y) * 14
+      );
+    } else {
+      focusTarget = null;
+      const mode = camModes[camIndex];
+      if (mode === 'chase') desiredCam = new THREE.Vector3(car.position.x - Math.sin(car.rotation.y) * 14, car.position.y + 7.5, car.position.z - Math.cos(car.rotation.y) * 14);
+      else if (mode === 'top') desiredCam = new THREE.Vector3(car.position.x, 96, car.position.z + 0.1);
+      else desiredCam = new THREE.Vector3(car.position.x + 42, 46, car.position.z + 42);
+    }
+    camera.position.lerp(desiredCam, 0.12); camera.lookAt(lookAtX, 1.2, lookAtZ);
     renderer.render(scene, camera);
   }
   animate();
@@ -1038,5 +1077,4 @@
   window.addEventListener('resize', () => { camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); });
 </script>
 </body>
-  </html>
-  
+</html>
