@@ -91,6 +91,7 @@
       cursor: pointer; display: flex; align-items: center; gap: 5px;
     }
     .icon-btn.orange { background: #f97316; border-color: #fb923c; color: #fff; }
+    .icon-btn.recording { background: #dc2626; border-color: #fca5a5; color: #fff; }
     .icon-btn:active { transform: scale(0.95); }
 
     .driver-card {
@@ -206,6 +207,7 @@
   </div>
   <div class="right-stack">
     <div class="quick-actions">
+      <button class="icon-btn" id="btn-tour">🎬 <span id="tour-label">Tur</span></button>
       <button class="icon-btn orange" id="open-search">🔍 Ev Tap</button>
       <button class="icon-btn" id="btn-rain">🌧️</button>
       <button class="icon-btn" id="btn-time">🌙</button>
@@ -288,7 +290,6 @@
     return { hour: h, text: `${String(h).padStart(2,'0')}:${m}`, isNight: (h >= 20 || h < 6) };
   }
 
-  // --- Audio & Real Sirena ---
   let audioCtx = null, engineOsc = null, engineGain = null, sirenInterval = null, sirenActive = false;
   function initAudio() {
     if (!audioCtx) {
@@ -364,7 +365,6 @@
     sirenInterval = setInterval(tick, currentType === 'police' ? 560 : (currentType === 'ambulance' ? 540 : 600));
   }
 
-  // --- Fakturalar ---
   function makeFacadeTexture(wallHex, winHex, litHex, cols, rows, verticalBands = false) {
     const canvas = document.createElement('canvas'); canvas.width = 256; canvas.height = 256;
     const ctx = canvas.getContext('2d');
@@ -484,7 +484,6 @@
     mesh.position.set(x, y, z); scene.add(mesh);
   }
 
-  // --- Yol-Blok Şəbəkəsi (720x720) ---
   addBox(720, 1.0, 720, 0x2d6a3e, 0, -0.5, 0);
   const roadLines = [-210, -105, 0, 105, 210];
   roadLines.forEach(c => {
@@ -515,7 +514,6 @@
   [[9.2, 9.2], [-9.2, -9.2], [114.2, 9.2], [-114.2, 9.2]].forEach(([x, z]) => addTrafficLight(x, z));
   let isRedLight = false, lastFineMs = 0;
 
-  // --- Ağaclar (Yalnız Yaşıl Otluq Blokların Daxilində) ---
   const treeSpots = [];
   function isOnGrassBlock(x, z, margin = 12) {
     for (const r of roadLines) {
@@ -534,8 +532,6 @@
     [-52.5, 52.5], [52.5, -52.5], [-157.5, -52.5], [157.5, 157.5]
   ].forEach(([x, z]) => addCityTree(x, z));
 
-  // --- Binalar (Hamısı Yaşıl Blok Mərkəzlərində) ---
-  // 1. Alov Qüllələri — (-157.5, -157.5)
   const flameTex = makeFacadeTexture(0x0f172a, 0x38bdf8, 0x7dd3fc, 10, 4, true);
   function buildFlameTower(ox, oz, h, rotY) {
     const g = new THREE.Group(); g.position.set(ox, 0.08, oz); g.rotation.y = rotY;
@@ -555,7 +551,6 @@
   addSign('ALOV QÜLLƏLƏRİ', '#0369a1', -157.5, 68, -157.5, 19, 3.6);
   addCollider(-157.5, -157.5, 22, 20);
 
-  // 2. Qız Qalası — (157.5, 157.5)
   const stoneTex = makeStoneTexture(0xc7a97b, 0x8f734b);
   const maidenGroup = new THREE.Group(); maidenGroup.position.set(157.5, 0.08, 157.5);
   const mBase = new THREE.Mesh(new THREE.CylinderGeometry(8.2, 9.4, 24, 24), new THREE.MeshStandardMaterial({ map: stoneTex, roughness: 0.82 }));
@@ -570,7 +565,6 @@
   addSign('QIZ QALASI', '#b45309', 157.5, 34, 157.5, 14, 3.0);
   addCollider(157.5, 157.5, 12.5, 11.5);
 
-  // 3. Dövlət Sarayı — (-157.5, 52.5)
   const palaceTex = makeFacadeTexture(0xe8d5b5, 0x1e293b, 0xfef08a, 8, 4, false);
   const palaceG = new THREE.Group(); palaceG.position.set(-157.5, 0.08, 52.5);
   addBox(38, 16, 22, 0xe8d5b5, 0, 8, 0, palaceG, palaceTex);
@@ -584,14 +578,12 @@
   addSign('DÖVLƏT SARAYI', '#334155', -157.5, 32, 52.5, 17, 3.2);
   addCollider(-157.5, 52.5, 20, 14);
 
-  // 4. Polis Bölməsi — (-52.5, -157.5)
   const policeTex = makeFacadeTexture(0x1e3a8a, 0x0f172a, 0x93c5fd, 6, 3, false);
   addBox(28, 10, 18, 0x1e3a8a, -52.5, 5.08, -157.5, scene, policeTex);
   addBox(30, 1.1, 20, 0xf8fafc, -52.5, 10.6, -157.5);
   addSign('POLİS BÖLMƏSİ', '#1d4ed8', -52.5, 14.2, -147.8, 16, 3.0);
   addCollider(-52.5, -157.5, 15.5, 10.5);
 
-  // 5. Xəstəxana 103 — (157.5, 52.5)
   const hospTex = makeFacadeTexture(0xf8fafc, 0x0284c7, 0xe0f2fe, 7, 3, false);
   addBox(32, 12, 18, 0xf8fafc, 157.5, 6.08, 52.5, scene, hospTex);
   addBox(2.2, 6.0, 0.8, 0xe11d48, 157.5, 9.2, 61.8);
@@ -599,13 +591,11 @@
   addSign('XƏSTƏXANA 103', '#e11d48', 157.5, 15.8, 62.2, 16, 3.0);
   addCollider(157.5, 52.5, 17, 10.5);
 
-  // 6. Yanğınsöndürmə — (-157.5, 157.5)
   addBox(30, 9.5, 18, 0xb91c1c, -157.5, 4.83, 157.5);
   [-165, -157.5, -150].forEach(gx => addBox(5.2, 5.2, 0.7, 0x1e293b, gx, 2.7, 166.7));
   addSign('YANĞINSÖNDÜRMƏ', '#dc2626', -157.5, 12.6, 167.2, 17, 3.0);
   addCollider(-157.5, 157.5, 16, 10.5);
 
-  // 7. Olimpiya Stadionu — (157.5, -157.5)
   const stadiumGroup = new THREE.Group(); stadiumGroup.position.set(157.5, 0.08, -157.5);
   const outerRing = new THREE.Mesh(new THREE.CylinderGeometry(33, 36, 13.5, 36, 1, true), new THREE.MeshStandardMaterial({ color: 0xf1f5f9, side: THREE.DoubleSide, roughness: 0.65 }));
   outerRing.position.y = 6.75; outerRing.castShadow = true; outerRing.receiveShadow = true; stadiumGroup.add(outerRing);
@@ -621,7 +611,6 @@
   addSign('OLİMPİYA STADİONU', '#0f766e', 157.5, 19.5, -122.5, 20, 3.5);
   addCollider(157.5, -157.5, 36.5, 36.5);
 
-  // 8. 28 Mall — (52.5, 157.5)
   const mallTex = makeFacadeTexture(0x1e293b, 0x0f172a, 0x38bdf8, 12, 3, false);
   const mallG = new THREE.Group(); mallG.position.set(52.5, 0.08, 157.5);
   addBox(56, 12.5, 24, 0x1e293b, 0, 6.25, 0, mallG, mallTex);
@@ -645,7 +634,6 @@
   const residentObjects = [];
   document.getElementById('res-count').textContent = residentObjects.length;
 
-  // --- Yanğın + Tüstü ---
   const fireGroup = new THREE.Group();
   const flameCore = addBox(2.2, 3.6, 2.2, 0xff3b00, 0, 1.8, 0, fireGroup);
   const flameTip  = addBox(1.3, 2.5, 1.3, 0xfacc15, 0.2, 3.7, 0.2, fireGroup);
@@ -665,7 +653,6 @@
     return false;
   }
 
-  // --- Maili Pəncərəli, İşıqlı, Stop-lu və Fırlanan Təkərli Maşınlar ---
   function createSlopedCabinMesh(length, width, height, colorHex, isGlass = false) {
     const shape = new THREE.Shape(), hl = length / 2;
     shape.moveTo(-hl, 0); shape.lineTo(hl, 0); shape.lineTo(hl * 0.58, height); shape.lineTo(-hl * 0.72, height); shape.closePath();
@@ -706,7 +693,6 @@
     return { headL, headR, stopL, stopR, sL, sR, spinWheels, frontSteerPivots };
   }
 
-  // --- NPC Nəqliyyat ---
   const npcVehicles = [];
   const npcColors = [0xef4444, 0x3b82f6, 0xf59e0b, 0x10b981, 0xf97316, 0xe2e8f0, 0x8b5cf6, 0x06b6d4];
   function getLaneCoord(roadCoord, axis, dir) { return roadCoord + (axis === 'x' ? (dir > 0 ? 3.2 : -3.2) : (dir > 0 ? -3.2 : 3.2)); }
@@ -792,7 +778,6 @@
     });
   }
 
-  // --- NPC Adamlar ---
   const pedestrians = [];
   function createPedestrian(x, z, axis, dir, shirtColor, isMissionNpc = false) {
     const pGroup = new THREE.Group();
@@ -822,7 +807,6 @@
   const passengerNpc = createPedestrian(52.5, 138, 'x', 1, 0xec4899, true);
   let passengerState = 'waiting', pendingTaxiPayout = 0;
 
-  // --- Oyunçu Maşını ---
   const car = new THREE.Group(); let carParts = null, currentType = 'taxi', plateText = '10-AA-100';
   const spawnPoints = { taxi: { x: -3.2, z: 32.0, rot: 0 }, police: { x: -105.0, z: -3.2, rot: Math.PI / 2 }, fire: { x: -125.0, z: 108.2, rot: Math.PI / 2 }, ambulance: { x: 105.0, z: 3.2, rot: -Math.PI / 2 } };
   const vehicleConfigs = { taxi: { rate: 1.3 }, police: { rate: 1.6 }, fire: { rate: 2.0 }, ambulance: { rate: 1.8 } };
@@ -840,7 +824,6 @@
     if (resetMission) startNewMission();
   }
 
-  // --- Modallar ---
   const backdrop = document.getElementById('modal-backdrop');
   const panels = { search: document.getElementById('search-panel'), garage: document.getElementById('garage-panel') };
   function openPanel(name) { Object.values(panels).forEach(p => p.classList.remove('active')); panels[name].classList.add('active'); backdrop.classList.add('open'); if (name === 'search') setTimeout(() => document.getElementById('insta-search').focus(), 50); }
@@ -869,7 +852,6 @@
     document.getElementById('hud-plate').textContent = plateText; buildCar(currentType, false, false); closeAllModals(); showToast('Nömrə yeniləndi: ' + plateText);
   });
 
-  // --- Səsvermə (Yalnız Giriş Ekranında) ---
   const VOTE_KEY = 'baki_city_votes_v1', MY_VOTE_KEY = 'baki_city_my_vote_v1';
   let votes = JSON.parse(localStorage.getItem(VOTE_KEY) || '{"park":0,"tower":0,"market":0}'), myVote = localStorage.getItem(MY_VOTE_KEY) || null;
   function renderVotes() {
@@ -892,25 +874,53 @@
   const camModes = ['isometric', 'chase', 'top'], camNames = ['İzometrik', 'Arxadan', 'Yuxarıdan']; let camIndex = 0;
   document.getElementById('btn-cam').addEventListener('click', () => { camIndex = (camIndex + 1) % camModes.length; document.getElementById('cam-label').textContent = camNames[camIndex]; });
 
-  // --- Boş Yerə 3 San Basıb Saxlamaq -> Maşının Ön Kamerası ---
+  // --- 18 san Avto-Tur ---
+  let tourUntil = 0;
+  const tourBtn = document.getElementById('btn-tour');
+  const tourLabel = document.getElementById('tour-label');
+  function startAutoTour() {
+    initAudio();
+    if (Date.now() < tourUntil) {
+      tourUntil = 0;
+      tourBtn.classList.remove('recording');
+      tourLabel.textContent = 'Tur';
+      showToast('Avto-Tur dayandırıldı');
+      return;
+    }
+    tourUntil = Date.now() + 18000;
+    tourBtn.classList.add('recording');
+    showToast('18 san Avto-Tur başladı — ekranı yaz!');
+  }
+  tourBtn.addEventListener('click', startAutoTour);
+
+  function getTourCamera(nowMs) {
+    if (nowMs > tourUntil) return null;
+    const rem = Math.ceil((tourUntil - nowMs) / 1000);
+    tourLabel.textContent = rem + 's';
+    const p = (18000 - (tourUntil - nowMs)) / 18000;
+    if (p < 0.25) return { pos: new THREE.Vector3(-115, 38, -115), look: new THREE.Vector3(-157.5, 18, -157.5) };
+    if (p < 0.50) return { pos: new THREE.Vector3(195, 40, -115), look: new THREE.Vector3(157.5, 12, -157.5) };
+    if (p < 0.75) return { pos: new THREE.Vector3(52.5, 32, 198), look: new THREE.Vector3(52.5, 10, 157.5) };
+    return {
+      pos: new THREE.Vector3(car.position.x + Math.sin(car.rotation.y) * 14, car.position.y + 5.2, car.position.z + Math.cos(car.rotation.y) * 14),
+      look: new THREE.Vector3(car.position.x, 1.2, car.position.z)
+    };
+  }
+
   let holdTimer = null, frontCamActive = false;
   const frontCamBadge = document.getElementById('front-cam-badge');
   function cancelHoldFrontCam() {
     if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
     if (frontCamActive) { frontCamActive = false; frontCamBadge.classList.remove('active'); }
   }
-  renderer.domElement.addEventListener('pointerdown', e => {
+  renderer.domElement.addEventListener('pointerdown', () => {
     if (!gameStarted || backdrop.classList.contains('open')) return;
     cancelHoldFrontCam();
-    holdTimer = setTimeout(() => {
-      frontCamActive = true;
-      frontCamBadge.classList.add('active');
-    }, 3000);
+    holdTimer = setTimeout(() => { frontCamActive = true; frontCamBadge.classList.add('active'); }, 3000);
   });
   window.addEventListener('pointerup', cancelHoldFrontCam);
   window.addEventListener('pointercancel', cancelHoldFrontCam);
 
-  // --- Missiyalar ---
   const hospitalDrop = { x: 138.5, z: 52.5, name: 'Xəstəxana 103' };
   let stage = 'pickup', pickupSpot = buildingSpots[0], dropoffSpot = buildingSpots[2], activeSpot = pickupSpot;
   let currentPassenger = passengerProfiles[0], thiefDirX = 1, thiefDirZ = 0;
@@ -952,6 +962,7 @@
     if (['ArrowRight','d','D'].includes(e.key)) { keys.right = true; }
     if (e.code === 'Space' || e.key === 'p' || e.key === 'P') { e.preventDefault(); setBrake(true); }
     if (e.key === 'h' || e.key === 'H') toggleSiren();
+    if (e.key === 't' || e.key === 'T') startAutoTour();
   });
   window.addEventListener('keyup', e => {
     if (['ArrowUp','w','W'].includes(e.key)) keys.up = false;
@@ -972,9 +983,17 @@
 
   function animate() {
     requestAnimationFrame(animate); clock += 0.1;
-    isRedLight = ((Date.now() / 1000) % 25) >= 15;
+    const nowMs = Date.now();
+    isRedLight = ((nowMs / 1000) % 25) >= 15;
     trafficLights.forEach(tl => tl.lightMesh.material.color.setHex(isRedLight ? 0xef4444 : 0x22c55e));
     updateNpcVehicles(); updatePedestrians();
+
+    if (tourUntil > 0 && nowMs > tourUntil) {
+      tourUntil = 0;
+      tourBtn.classList.remove('recording');
+      tourLabel.textContent = 'Tur';
+      showToast('18 san Avto-Tur bitdi!');
+    }
 
     if (currentType === 'police' && thiefNpc.group.visible) {
       thiefNpc.phase += 0.28; thiefNpc.legL.rotation.x = Math.sin(thiefNpc.phase) * 0.65; thiefNpc.legR.rotation.x = -Math.sin(thiefNpc.phase) * 0.65;
@@ -1035,8 +1054,8 @@
       if (carParts.sL && carParts.sR && EMERGENCY_TYPES.includes(currentType)) { const blink = Math.floor(clock * 0.8) % 2 === 0; carParts.sL.material.color.setHex(blink ? 0xff0000 : 0x550000); carParts.sR.material.color.setHex(blink ? 0x001155 : 0x0066ff); }
     }
 
-    if (gameStarted && !EMERGENCY_TYPES.includes(currentType) && isRedLight && Math.hypot(velX, velZ) > 0.12 && Date.now() - lastFineMs > 4000) {
-      for (let i = 0; i < trafficLights.length; i++) { const tl = trafficLights[i]; if (Math.hypot(car.position.x - tl.x, car.position.z - tl.z) < 9.0) { money = Math.max(0, money - 25); document.getElementById('money').textContent = money + ' AZN'; lastFineMs = Date.now(); playFineSound(); showToast('Qırmızı işıq! -25 AZN cərimə', true); break; } }
+    if (gameStarted && !EMERGENCY_TYPES.includes(currentType) && isRedLight && Math.hypot(velX, velZ) > 0.12 && nowMs - lastFineMs > 4000) {
+      for (let i = 0; i < trafficLights.length; i++) { const tl = trafficLights[i]; if (Math.hypot(car.position.x - tl.x, car.position.z - tl.z) < 9.0) { money = Math.max(0, money - 25); document.getElementById('money').textContent = money + ' AZN'; lastFineMs = nowMs; playFineSound(); showToast('Qırmızı işıq! -25 AZN cərimə', true); break; } }
     }
     if (engineOsc && engineGain) { const absS = Math.hypot(velX, velZ); engineOsc.frequency.value = 50 + absS * 150 + (keys.brake ? 35 : 0); engineGain.gain.value = (gameStarted && absS > 0.01) ? Math.min(0.06, absS * 0.1) : 0; }
 
@@ -1053,15 +1072,16 @@
     }
 
     marker.scale.setScalar(1 + Math.sin(clock * 0.8) * 0.12);
+    const tourCam = getTourCamera(nowMs);
     let lookAtX = car.position.x, lookAtZ = car.position.z, desiredCam;
-    if (focusTarget && Date.now() < focusTarget.until) {
+    if (tourCam) {
+      desiredCam = tourCam.pos;
+      lookAtX = tourCam.look.x;
+      lookAtZ = tourCam.look.z;
+    } else if (focusTarget && nowMs < focusTarget.until) {
       lookAtX = focusTarget.x; lookAtZ = focusTarget.z; desiredCam = new THREE.Vector3(focusTarget.x + 28, 30, focusTarget.z + 28);
     } else if (frontCamActive) {
-      desiredCam = new THREE.Vector3(
-        car.position.x + Math.sin(car.rotation.y) * 14,
-        car.position.y + 5.2,
-        car.position.z + Math.cos(car.rotation.y) * 14
-      );
+      desiredCam = new THREE.Vector3(car.position.x + Math.sin(car.rotation.y) * 14, car.position.y + 5.2, car.position.z + Math.cos(car.rotation.y) * 14);
     } else {
       focusTarget = null;
       const mode = camModes[camIndex];
@@ -1077,25 +1097,4 @@
   window.addEventListener('resize', () => { camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); });
 </script>
 </body>
-  
-let tourUntil = 0;
-window.addEventListener('keydown', e => {
-  if (e.key === 't' || e.key === 'T') {
-    tourUntil = Date.now() + 18000;
-    showToast('18 san Avto-Tur başladı — ekranı yaz!');
-  }
-});
-// animate() içində desiredCam seçilməzdən əvvəl bunu yoxlaya bilərsən:
-function getTourCamera(nowMs) {
-  if (nowMs > tourUntil) return null;
-  const p = (18000 - (tourUntil - nowMs)) / 18000;
-  if (p < 0.22) return { pos: new THREE.Vector3(-115, 38, -115), look: new THREE.Vector3(-157.5, 18, -157.5) };
-  if (p < 0.45) return { pos: new THREE.Vector3(195, 40, -115), look: new THREE.Vector3(157.5, 12, -157.5) };
-  if (p < 0.68) return { pos: new THREE.Vector3(52.5, 32, 198), look: new THREE.Vector3(52.5, 10, 157.5) };
-  return {
-    pos: new THREE.Vector3(car.position.x + Math.sin(car.rotation.y) * 14, car.position.y + 5.2, car.position.z + Math.cos(car.rotation.y) * 14),
-    look: new THREE.Vector3(car.position.x, 1.2, car.position.z)
-  };
-}
- 
 </html>
