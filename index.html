@@ -1077,4 +1077,25 @@
   window.addEventListener('resize', () => { camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); });
 </script>
 </body>
+  
+let tourUntil = 0;
+window.addEventListener('keydown', e => {
+  if (e.key === 't' || e.key === 'T') {
+    tourUntil = Date.now() + 18000;
+    showToast('18 san Avto-Tur başladı — ekranı yaz!');
+  }
+});
+// animate() içində desiredCam seçilməzdən əvvəl bunu yoxlaya bilərsən:
+function getTourCamera(nowMs) {
+  if (nowMs > tourUntil) return null;
+  const p = (18000 - (tourUntil - nowMs)) / 18000;
+  if (p < 0.22) return { pos: new THREE.Vector3(-115, 38, -115), look: new THREE.Vector3(-157.5, 18, -157.5) };
+  if (p < 0.45) return { pos: new THREE.Vector3(195, 40, -115), look: new THREE.Vector3(157.5, 12, -157.5) };
+  if (p < 0.68) return { pos: new THREE.Vector3(52.5, 32, 198), look: new THREE.Vector3(52.5, 10, 157.5) };
+  return {
+    pos: new THREE.Vector3(car.position.x + Math.sin(car.rotation.y) * 14, car.position.y + 5.2, car.position.z + Math.cos(car.rotation.y) * 14),
+    look: new THREE.Vector3(car.position.x, 1.2, car.position.z)
+  };
+}
+ 
 </html>
